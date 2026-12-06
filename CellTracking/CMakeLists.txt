@@ -19,6 +19,8 @@ add_library(CellTracking
     Source/Loading/ResultQueue.h
     Source/Loading/StreamingProvider.h
     Source/Loading/StreamingProvider.cpp
+    Source/Loading/ThreadJobRunner.h
+    Source/Loading/ThreadJobRunner.cpp
 )
 target_include_directories(CellTracking PUBLIC Source)
 target_link_libraries(CellTracking PRIVATE CT_CompileOptions)
@@ -38,6 +40,7 @@ add_executable(CellTrackingTests
     Tests/PreloadedProviderTests.cpp
     Tests/ResultQueueTests.cpp
     Tests/StreamingProviderTests.cpp
+    Tests/ThreadJobRunnerTests.cpp
     Tests/TrackerConfigTests.cpp
 )
 if (WIN32)
