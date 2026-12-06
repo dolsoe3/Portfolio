@@ -15,6 +15,16 @@ else ()
     target_compile_options(CT_CompileOptions INTERFACE -Wall -Wextra -Wpedantic -Werror)
 endif ()
 
+# 새니타이저. CI가 ThreadSanitizer 빌드에 쓴다. 예) -DCT_SANITIZER=thread
+set(CT_SANITIZER "" CACHE STRING "켤 새니타이저 이름(thread, address 등). 비우면 끈다")
+if (CT_SANITIZER)
+    if (MSVC)
+        message(FATAL_ERROR "CT_SANITIZER는 GCC·Clang에서만 쓴다")
+    endif ()
+    target_compile_options(CT_CompileOptions INTERFACE -fsanitize=${CT_SANITIZER} -fno-omit-frame-pointer -g)
+    target_link_options(CT_CompileOptions INTERFACE -fsanitize=${CT_SANITIZER})
+endif ()
+
 include(FetchContent)
 FetchContent_Declare(
     Catch2

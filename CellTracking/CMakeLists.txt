@@ -29,7 +29,9 @@ add_library(CellTracking
     Source/Features/RegionWatcher.cpp
 )
 target_include_directories(CellTracking PUBLIC Source)
-target_link_libraries(CellTracking PRIVATE CT_CompileOptions)
+# ThreadJobRunner가 std::thread를 쓴다. 플랫폼에 맞는 스레드 라이브러리를 붙인다.
+find_package(Threads REQUIRED)
+target_link_libraries(CellTracking PUBLIC Threads::Threads PRIVATE CT_CompileOptions)
 
 add_executable(CellTrackingTests
     Tests/TestMain.cpp

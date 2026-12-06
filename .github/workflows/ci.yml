@@ -1,0 +1,68 @@
+# 빌드·테스트, 서식 검사, ThreadSanitizer를 돌린다.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows MSVC
+            os: windows-latest
+            cmake-args: ""
+          - name: Linux GCC
+            os: ubuntu-latest
+            cmake-args: -DCMAKE_CXX_COMPILER=g++
+          - name: Linux Clang
+            os: ubuntu-latest
+            cmake-args: -DCMAKE_CXX_COMPILER=clang++
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S . -B Build -DCMAKE_BUILD_TYPE=Release ${{ matrix.cmake-args }}
+
+      - name: Build
+        run: cmake --build Build --config Release --parallel
+
+      - name: Test
+        run: ctest --test-dir Build -C Release --output-on-failure
+
+  thread-sanitizer:
+    name: Linux Clang ThreadSanitizer
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Ubuntu 24.04 러너는 주소 무작위화 비트가 커서 ThreadSanitizer가 시작하지 못할 때가 있다.
+      - name: Lower mmap randomization for ThreadSanitizer
+        run: sudo sysctl vm.mmap_rnd_bits=28
+
+      - name: Configure
+        run: cmake -S . -B Build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=clang++ -DCT_SANITIZER=thread
+
+      - name: Build
+        run: cmake --build Build --parallel
+
+      # 스레드 테스트는 돌 때마다 순서가 달라질 수 있어 여러 번 돌린다.
+      - name: Test
+        run: ctest --test-dir Build --output-on-failure --repeat until-fail:20
+
+  format:
+    name: clang-format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # 로컬과 같은 버전을 쓴다. 버전이 다르면 같은 설정에서도 서식 결과가 달라질 수 있다.
+      - name: Install clang-format
+        run: pipx install clang-format==20.1.8
+
+      - name: Check formatting
+        run: git ls-files '*.h' '*.cpp' | xargs clang-format --dry-run --Werror
