@@ -1,0 +1,221 @@
+#include "Tracking/CellTracker.h"
+
+#include "TestPrinters.h"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <chrono>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
+
+using namespace CellTracking;
+using namespace std::chrono_literals;
+
+namespace
+{
+
+constexpr float CellSize = 10.0f;
+
+// 20x20칸, 칸 크기 10. 불러오는 반경 1, 유지 반경 2, 확인 주기 100ms.
+CellTracker MakeTracker()
+{
+    return CellTracker(GridLayout(WorldPosition{0.0f, 0.0f}, 20, 20, CellSize), TrackerConfig{1, 2, 100ms});
+}
+
+// 칸 한가운데의 월드 위치.
+WorldPosition CenterOf(CellCoord cell)
+{
+    return WorldPosition{(static_cast<float>(cell.X) + 0.5f) * CellSize,
+                         (static_cast<float>(cell.Y) + 0.5f) * CellSize};
+}
+
+// 추적기가 보낸 알림을 받은 순서대로 모은다.
+class TrackerRecorder
+{
+public:
+    explicit TrackerRecorder(CellTracker& tracker)
+        : _centerSubscription(tracker.CenterCellChanged.Subscribe(
+              [this](CellCoord center)
+              {
+                  Order.push_back("중심");
+                  Centers.push_back(center);
+              }))
+        , _cellSetSubscription(tracker.CellSetChanged.Subscribe(
+              [this](const CellSetDiff& diff)
+              {
+                  Order.push_back("집합");
+                  Diffs.push_back(diff);
+              }))
+    {
+    }
+
+    void Clear()
+    {
+        Order.clear();
+        Centers.clear();
+        Diffs.clear();
+    }
+
+    std::vector<std::string> Order;
+    std::vector<CellCoord> Centers;
+    std::vector<CellSetDiff> Diffs;
+
+private:
+    Subscription _centerSubscription;
+    Subscription _cellSetSubscription;
+};
+
+} // namespace
+
+TEST_CASE("첫 확인은 주기를 기다리지 않고 불러오는 반경 안 칸을 모두 추가로 알린다")
+{
+    CellTracker tracker = MakeTracker();
+    TrackerRecorder recorder(tracker);
+
+    tracker.Update(CenterOf({5, 5}), 0ms);
+
+    REQUIRE(recorder.Diffs.size() == 1);
+    const std::vector<CellCoord> expected = {
+        {4, 4}, {5, 4}, {6, 4}, //
+        {4, 5}, {5, 5}, {6, 5}, //
+        {4, 6}, {5, 6}, {6, 6},
+    };
+    REQUIRE(recorder.Diffs[0].Added == expected);
+    REQUIRE(recorder.Diffs[0].Removed.empty());
+    REQUIRE_FALSE(recorder.Diffs[0].IsJump);
+}
+
+TEST_CASE("확인 주기가 지나기 전에는 칸을 넘어도 알리지 않는다")
+{
+    CellTracker tracker = MakeTracker();
+    tracker.Update(CenterOf({5, 5}), 0ms);
+    TrackerRecorder recorder(tracker);
+
+    tracker.Update(CenterOf({6, 5}), 50ms);
+    tracker.Update(CenterOf({6, 5}), 49ms);
+    REQUIRE(recorder.Order.empty());
+
+    tracker.Update(CenterOf({6, 5}), 1ms);
+    REQUIRE(recorder.Centers == std::vector<CellCoord>{{6, 5}});
+}
+
+TEST_CASE("같은 칸 안에서 움직이면 알리지 않는다")
+{
+    CellTracker tracker = MakeTracker();
+    tracker.Update(WorldPosition{51.0f, 51.0f}, 0ms);
+    TrackerRecorder recorder(tracker);
+
+    tracker.Update(WorldPosition{58.0f, 59.0f}, 100ms);
+
+    REQUIRE(recorder.Order.empty());
+}
+
+TEST_CASE("중심 칸이 바뀌면 새로 필요한 칸만 추가로 알린다")
+{
+    CellTracker tracker = MakeTracker();
+    tracker.Update(CenterOf({5, 5}), 0ms);
+    TrackerRecorder recorder(tracker);
+
+    tracker.Update(CenterOf({6, 5}), 100ms);
+
+    REQUIRE(recorder.Diffs.size() == 1);
+    REQUIRE(recorder.Diffs[0].Added == std::vector<CellCoord>{{7, 4}, {7, 5}, {7, 6}});
+    // 왼쪽 열은 중심에서 2칸 떨어져 아직 유지 반경 안이다.
+    REQUIRE(recorder.Diffs[0].Removed.empty());
+}
+
+TEST_CASE("유지 반경 밖으로 벗어난 칸만 제거로 알린다")
+{
+    CellTracker tracker = MakeTracker();
+    tracker.Update(CenterOf({5, 5}), 0ms);
+    tracker.Update(CenterOf({6, 5}), 100ms);
+    TrackerRecorder recorder(tracker);
+
+    tracker.Update(CenterOf({7, 5}), 100ms);
+
+    REQUIRE(recorder.Diffs.size() == 1);
+    REQUIRE(recorder.Diffs[0].Added == std::vector<CellCoord>{{8, 4}, {8, 5}, {8, 6}});
+    REQUIRE(recorder.Diffs[0].Removed == std::vector<CellCoord>{{4, 4}, {4, 5}, {4, 6}});
+}
+
+TEST_CASE("경계를 왕복해도 칸은 한 번만 추가된다")
+{
+    CellTracker tracker = MakeTracker();
+    TrackerRecorder recorder(tracker);
+
+    tracker.Update(CenterOf({5, 5}), 0ms);
+    for (int i = 0; i < 10; ++i)
+    {
+        tracker.Update(CenterOf({6, 5}), 100ms);
+        tracker.Update(CenterOf({5, 5}), 100ms);
+    }
+
+    std::multiset<std::pair<int, int>> addedCells;
+    std::size_t removedCount = 0;
+    for (const CellSetDiff& diff : recorder.Diffs)
+    {
+        for (const CellCoord cell : diff.Added)
+        {
+            addedCells.insert({cell.X, cell.Y});
+        }
+        removedCount += diff.Removed.size();
+    }
+
+    // 처음 9칸 + 오른쪽 열 3칸. 왕복할 때마다 다시 추가되는 칸이 없다.
+    REQUIRE(addedCells.size() == 12);
+    REQUIRE(std::set<std::pair<int, int>>(addedCells.begin(), addedCells.end()).size() == addedCells.size());
+    REQUIRE(removedCount == 0);
+}
+
+TEST_CASE("중심 칸 변경을 칸 집합 변경보다 먼저 알린다")
+{
+    CellTracker tracker = MakeTracker();
+    TrackerRecorder recorder(tracker);
+
+    tracker.Update(CenterOf({5, 5}), 0ms);
+
+    REQUIRE(recorder.Order == std::vector<std::string>{"중심", "집합"});
+}
+
+TEST_CASE("알림을 받을 때는 활성 칸 집합이 이미 바뀌어 있다")
+{
+    CellTracker tracker = MakeTracker();
+    std::size_t activeCountSeen = 0;
+    const Subscription subscription =
+        tracker.CellSetChanged.Subscribe([&](const CellSetDiff&) { activeCountSeen = tracker.ActiveCells().size(); });
+
+    tracker.Update(CenterOf({5, 5}), 0ms);
+
+    REQUIRE(activeCountSeen == 9);
+}
+
+TEST_CASE("순간 이동은 주기를 기다리지 않고 바로 알린다")
+{
+    CellTracker tracker = MakeTracker();
+    tracker.Update(CenterOf({5, 5}), 0ms);
+    TrackerRecorder recorder(tracker);
+
+    tracker.Teleport(CenterOf({15, 15}));
+
+    REQUIRE(recorder.Diffs.size() == 1);
+    REQUIRE(recorder.Diffs[0].IsJump);
+    REQUIRE(recorder.Diffs[0].Added.size() == 9);
+    REQUIRE(recorder.Diffs[0].Removed.size() == 9);
+    REQUIRE(tracker.ActiveCells().size() == 9);
+}
+
+TEST_CASE("순간 이동으로 겹치는 칸은 제거하지 않는다")
+{
+    CellTracker tracker = MakeTracker();
+    tracker.Update(CenterOf({5, 5}), 0ms);
+    TrackerRecorder recorder(tracker);
+
+    tracker.Teleport(CenterOf({7, 5}));
+
+    REQUIRE(recorder.Diffs.size() == 1);
+    REQUIRE(recorder.Diffs[0].Removed == std::vector<CellCoord>{{4, 4}, {4, 5}, {4, 6}});
+    REQUIRE(tracker.ActiveCells().contains({5, 5}));
+    REQUIRE(tracker.ActiveCells().contains({6, 5}));
+}

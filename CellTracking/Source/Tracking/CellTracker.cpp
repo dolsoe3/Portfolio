@@ -1,0 +1,107 @@
+#include "Tracking/CellTracker.h"
+
+#include <algorithm>
+#include <cassert>
+#include <utility>
+
+namespace CellTracking
+{
+
+namespace
+{
+
+// GridLayout::CellsWithin과 같은 순서(아래 행부터, 왼쪽부터).
+bool IsBeforeInRowOrder(CellCoord a, CellCoord b)
+{
+    return a.Y != b.Y ? a.Y < b.Y : a.X < b.X;
+}
+
+} // namespace
+
+CellTracker::CellTracker(GridLayout layout, TrackerConfig config)
+    : _layout(std::move(layout))
+    , _config(config)
+{
+    assert(Validate(_config).empty());
+}
+
+void CellTracker::Update(WorldPosition position, std::chrono::milliseconds elapsed)
+{
+    assert(elapsed >= std::chrono::milliseconds::zero());
+
+    // 첫 확인은 주기를 기다리지 않는다. 시작하자마자 주변 칸이 필요하다.
+    if (_centerCell.has_value())
+    {
+        _sinceLastCheck += elapsed;
+        if (_sinceLastCheck < _config.CheckInterval)
+        {
+            return;
+        }
+    }
+
+    // 남은 시간을 넘기지 않고 0으로 돌린다. 한 번 늦어졌다고 몰아서 여러 번 확인할 이유가 없다.
+    _sinceLastCheck = std::chrono::milliseconds::zero();
+    CheckPosition(position, false);
+}
+
+void CellTracker::Teleport(WorldPosition position)
+{
+    _sinceLastCheck = std::chrono::milliseconds::zero();
+    CheckPosition(position, true);
+}
+
+std::optional<CellCoord> CellTracker::CenterCell() const
+{
+    return _centerCell;
+}
+
+const std::unordered_set<CellCoord>& CellTracker::ActiveCells() const
+{
+    return _activeCells;
+}
+
+void CellTracker::CheckPosition(WorldPosition position, bool isJump)
+{
+    const CellCoord newCenter = _layout.ToCell(position);
+    if (_centerCell == newCenter)
+    {
+        return;
+    }
+    _centerCell = newCenter;
+
+    // 추가와 제거의 기준 반경이 다르다(히스테리시스).
+    // 불러오는 반경 안에서 새로 필요한 칸만 추가하고, 유지 반경을 벗어난 칸만 제거한다.
+    CellSetDiff diff;
+    diff.IsJump = isJump;
+    for (const CellCoord cell : _layout.CellsWithin(newCenter, _config.LoadRadius))
+    {
+        if (!_activeCells.contains(cell))
+        {
+            diff.Added.push_back(cell);
+        }
+    }
+    for (const CellCoord cell : _activeCells)
+    {
+        if (ChebyshevDistance(cell, newCenter) > _config.RetainRadius)
+        {
+            diff.Removed.push_back(cell);
+        }
+    }
+    // 집합을 돈 순서는 정해져 있지 않다. 알림 순서를 정하려고 정렬한다.
+    std::ranges::sort(diff.Removed, IsBeforeInRowOrder);
+
+    for (const CellCoord cell : diff.Removed)
+    {
+        _activeCells.erase(cell);
+    }
+    _activeCells.insert(diff.Added.begin(), diff.Added.end());
+
+    // 상태를 다 바꾼 뒤에 알린다. 받는 쪽이 ActiveCells()를 읽으면 바뀐 뒤의 집합을 본다.
+    CenterCellChanged.Notify(newCenter);
+    if (!diff.IsEmpty())
+    {
+        CellSetChanged.Notify(diff);
+    }
+}
+
+} // namespace CellTracking

@@ -3,6 +3,11 @@ add_library(CellTracking
     Source/Core/Event.h
     Source/Core/GridLayout.h
     Source/Core/GridLayout.cpp
+    Source/Tracking/CellSetDiff.h
+    Source/Tracking/CellTracker.h
+    Source/Tracking/CellTracker.cpp
+    Source/Tracking/TrackerConfig.h
+    Source/Tracking/TrackerConfig.cpp
 )
 target_include_directories(CellTracking PUBLIC Source)
 target_link_libraries(CellTracking PRIVATE CT_CompileOptions)
@@ -12,8 +17,10 @@ add_executable(CellTrackingTests
     Tests/TestPrinters.h
     Tests/BuildConfigTests.cpp
     Tests/CellCoordTests.cpp
+    Tests/CellTrackerTests.cpp
     Tests/EventTests.cpp
     Tests/GridLayoutTests.cpp
+    Tests/TrackerConfigTests.cpp
 )
 if (WIN32)
     target_sources(CellTrackingTests PRIVATE ${PROJECT_SOURCE_DIR}/CMake/Utf8CodePage.manifest)
