@@ -1,6 +1,7 @@
 #include "Tracking/CellTracker.h"
 
 #include "TestPrinters.h"
+#include "TestWorld.h"
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -12,23 +13,14 @@
 
 using namespace CellTracking;
 using namespace std::chrono_literals;
+using TestWorld::CenterOf;
 
 namespace
 {
 
-constexpr float CellSize = 10.0f;
-
-// 20x20칸, 칸 크기 10. 불러오는 반경 1, 유지 반경 2, 확인 주기 100ms.
 CellTracker MakeTracker()
 {
-    return CellTracker(GridLayout(WorldPosition{0.0f, 0.0f}, 20, 20, CellSize), TrackerConfig{1, 2, 100ms});
-}
-
-// 칸 한가운데의 월드 위치.
-WorldPosition CenterOf(CellCoord cell)
-{
-    return WorldPosition{(static_cast<float>(cell.X) + 0.5f) * CellSize,
-                         (static_cast<float>(cell.Y) + 0.5f) * CellSize};
+    return CellTracker(TestWorld::MakeLayout(), TestWorld::MakeConfig());
 }
 
 // 추적기가 보낸 알림을 받은 순서대로 모은다.

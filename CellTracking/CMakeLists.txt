@@ -8,6 +8,17 @@ add_library(CellTracking
     Source/Tracking/CellTracker.cpp
     Source/Tracking/TrackerConfig.h
     Source/Tracking/TrackerConfig.cpp
+    Source/Loading/CellContent.h
+    Source/Loading/CellLoader.h
+    Source/Loading/CellLoader.cpp
+    Source/Loading/ICellDataProvider.h
+    Source/Loading/ICellSource.h
+    Source/Loading/IJobRunner.h
+    Source/Loading/PreloadedProvider.h
+    Source/Loading/PreloadedProvider.cpp
+    Source/Loading/ResultQueue.h
+    Source/Loading/StreamingProvider.h
+    Source/Loading/StreamingProvider.cpp
 )
 target_include_directories(CellTracking PUBLIC Source)
 target_link_libraries(CellTracking PRIVATE CT_CompileOptions)
@@ -15,11 +26,18 @@ target_link_libraries(CellTracking PRIVATE CT_CompileOptions)
 add_executable(CellTrackingTests
     Tests/TestMain.cpp
     Tests/TestPrinters.h
+    Tests/TestWorld.h
+    Tests/FakeCellSource.h
+    Tests/ManualJobRunner.h
     Tests/BuildConfigTests.cpp
     Tests/CellCoordTests.cpp
+    Tests/CellLoaderTests.cpp
     Tests/CellTrackerTests.cpp
     Tests/EventTests.cpp
     Tests/GridLayoutTests.cpp
+    Tests/PreloadedProviderTests.cpp
+    Tests/ResultQueueTests.cpp
+    Tests/StreamingProviderTests.cpp
     Tests/TrackerConfigTests.cpp
 )
 if (WIN32)

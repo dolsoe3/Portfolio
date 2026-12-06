@@ -85,3 +85,14 @@ TEST_CASE("반경 안 칸 목록은 월드 밖 칸을 뺀다")
     const std::vector<CellCoord> expected = {{0, 0}, {1, 0}, {0, 1}, {1, 1}};
     REQUIRE(layout.CellsWithin(CellCoord{0, 0}, 1) == expected);
 }
+
+TEST_CASE("모든 칸 목록은 격자의 칸을 아래 행부터 빠짐없이 낸다")
+{
+    const GridLayout layout(WorldPosition{0.0f, 0.0f}, 3, 2, 10.0f);
+
+    const std::vector<CellCoord> expected = {
+        {0, 0}, {1, 0}, {2, 0}, //
+        {0, 1}, {1, 1}, {2, 1},
+    };
+    REQUIRE(layout.AllCells() == expected);
+}

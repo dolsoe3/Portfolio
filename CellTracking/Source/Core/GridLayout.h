@@ -25,6 +25,9 @@ public:
     // 순서는 아래 행부터, 같은 행에서는 왼쪽부터다. 순서가 정해져 있어야 알림 순서도 정해진다.
     [[nodiscard]] std::vector<CellCoord> CellsWithin(CellCoord center, int radius) const;
 
+    // 격자의 모든 칸. 순서는 CellsWithin과 같다.
+    [[nodiscard]] std::vector<CellCoord> AllCells() const;
+
 private:
     WorldPosition _origin;
     int _columnCount = 0;

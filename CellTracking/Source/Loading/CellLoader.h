@@ -1,0 +1,80 @@
+#pragma once
+
+#include "Core/CellCoord.h"
+#include "Core/Event.h"
+#include "Loading/CellContent.h"
+#include "Loading/ICellDataProvider.h"
+#include "Loading/ResultQueue.h"
+#include "Tracking/CellSetDiff.h"
+#include "Tracking/CellTracker.h"
+
+#include <memory>
+#include <unordered_map>
+
+namespace CellTracking
+{
+
+// 횟수 기록. 테스트와 측정에 쓴다.
+struct LoaderStats
+{
+    int Requested = 0;
+    int Applied = 0;
+    int Discarded = 0;
+    int Released = 0;
+};
+
+// 추적기의 칸 집합 변경을 받아 칸 데이터를 요청하고, 도착한 결과를 적용하고, 필요 없어진 칸을 해제한다.
+//
+// - 적용은 ApplyPendingResults()를 부를 때만 한다. 이 함수를 부르는 스레드가 곧 적용 스레드다
+// - 결과는 요청 번호가 지금 기다리는 번호와 같을 때만 적용한다. 그 밖의 결과는 버린다
+// - 데이터를 어디서 가져오는지는 공급자가 정한다. 공급자를 바꿔도 이 클래스와 알림 순서는 그대로다
+//
+// 이 클래스는 한 스레드에서만 쓴다.
+class CellLoader
+{
+public:
+    // 추적기의 알림을 구독한다. 공급자는 이 로더보다 오래 살아야 한다.
+    CellLoader(CellTracker& tracker, ICellDataProvider& provider);
+
+    CellLoader(const CellLoader&) = delete;
+    CellLoader& operator=(const CellLoader&) = delete;
+
+    // 도착한 결과를 최대 maxCount개 적용하고, 적용한 개수를 돌려준다. 버린 결과는 세지 않는다.
+    // 한 프레임에 적용할 양을 나누려고 개수를 받는다.
+    int ApplyPendingResults(int maxCount);
+
+    // 활성 칸이 모두 적용되었는가.
+    [[nodiscard]] bool IsReady() const;
+
+    // 적용된 칸의 데이터. 아직 적용되지 않았거나 활성 칸이 아니면 nullptr.
+    [[nodiscard]] const CellContent* FindContent(CellCoord cell) const;
+
+    [[nodiscard]] LoaderStats Stats() const;
+
+    // 칸 데이터가 적용되었다.
+    Event<CellCoord, const CellContent&> CellApplied;
+
+    // 적용되었던 칸이 해제되었다. 적용 전에 필요 없어진 칸은 알리지 않는다.
+    Event<CellCoord> CellReleased;
+
+    // 준비되지 않은 상태에서 준비된 상태로 바뀌었다. 순간 이동 뒤 "새 칸이 다 올 때까지 기다리기"에 쓴다.
+    Event<> BecameReady;
+
+private:
+    void OnCellSetChanged(const CellSetDiff& diff);
+    void NotifyIfBecameReady(bool wasReady);
+
+    ICellDataProvider& _provider;
+    std::shared_ptr<ResultQueue> _results;
+
+    // 요청했지만 아직 적용하지 않은 칸과 그 요청 번호.
+    std::unordered_map<CellCoord, RequestId> _pendingRequests;
+    std::unordered_map<CellCoord, CellContent> _appliedContents;
+    RequestId _nextRequestId = 1;
+    LoaderStats _stats;
+
+    // 마지막에 둔다. 가장 먼저 사라져 구독을 풀고, 그다음에 나머지 멤버가 사라진다.
+    Subscription _cellSetSubscription;
+};
+
+} // namespace CellTracking

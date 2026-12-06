@@ -73,4 +73,18 @@ std::vector<CellCoord> GridLayout::CellsWithin(CellCoord center, int radius) con
     return cells;
 }
 
+std::vector<CellCoord> GridLayout::AllCells() const
+{
+    std::vector<CellCoord> cells;
+    cells.reserve(static_cast<std::size_t>(_columnCount) * static_cast<std::size_t>(_rowCount));
+    for (int y = 0; y < _rowCount; ++y)
+    {
+        for (int x = 0; x < _columnCount; ++x)
+        {
+            cells.push_back(CellCoord{x, y});
+        }
+    }
+    return cells;
+}
+
 } // namespace CellTracking
