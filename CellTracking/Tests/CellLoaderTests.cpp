@@ -4,6 +4,7 @@
 #include "Loading/PreloadedProvider.h"
 #include "Loading/StreamingProvider.h"
 #include "ManualJobRunner.h"
+#include "StreamingWorld.h"
 #include "TestPrinters.h"
 #include "TestWorld.h"
 
@@ -23,8 +24,7 @@ using TestWorld::CenterOf;
 namespace
 {
 
-// 남은 결과를 모두 적용할 만큼 큰 수.
-constexpr int AllResults = 1000;
+constexpr int AllResults = StreamingWorld::AllResults;
 
 std::string Describe(CellCoord cell)
 {
@@ -63,21 +63,10 @@ private:
     Subscription _readySubscription;
 };
 
-// 칸마다 읽기 공급자 + 테스트가 돌리는 작업 실행기로 꾸민 로더.
-struct StreamingSetup
+// 공용 구성에 로더 알림 기록을 더한다.
+struct StreamingSetup : StreamingWorld
 {
-    std::shared_ptr<FakeCellSource> Source = std::make_shared<FakeCellSource>();
-    ManualJobRunner JobRunner;
-    StreamingProvider Provider{Source, JobRunner};
-    CellTracker Tracker{TestWorld::MakeLayout(), TestWorld::MakeConfig()};
-    CellLoader Loader{Tracker, Provider};
     LoaderRecorder Recorder{Loader};
-
-    void FinishJobsAndApplyAll()
-    {
-        JobRunner.RunAll();
-        Loader.ApplyPendingResults(AllResults);
-    }
 };
 
 } // namespace

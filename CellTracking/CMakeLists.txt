@@ -21,6 +21,12 @@ add_library(CellTracking
     Source/Loading/StreamingProvider.cpp
     Source/Loading/ThreadJobRunner.h
     Source/Loading/ThreadJobRunner.cpp
+    Source/Features/DiscoveryLog.h
+    Source/Features/DiscoveryLog.cpp
+    Source/Features/ObjectSpawner.h
+    Source/Features/ObjectSpawner.cpp
+    Source/Features/RegionWatcher.h
+    Source/Features/RegionWatcher.cpp
 )
 target_include_directories(CellTracking PUBLIC Source)
 target_link_libraries(CellTracking PRIVATE CT_CompileOptions)
@@ -31,13 +37,17 @@ add_executable(CellTrackingTests
     Tests/TestWorld.h
     Tests/FakeCellSource.h
     Tests/ManualJobRunner.h
+    Tests/StreamingWorld.h
     Tests/BuildConfigTests.cpp
     Tests/CellCoordTests.cpp
     Tests/CellLoaderTests.cpp
     Tests/CellTrackerTests.cpp
+    Tests/DiscoveryLogTests.cpp
     Tests/EventTests.cpp
     Tests/GridLayoutTests.cpp
+    Tests/ObjectSpawnerTests.cpp
     Tests/PreloadedProviderTests.cpp
+    Tests/RegionWatcherTests.cpp
     Tests/ResultQueueTests.cpp
     Tests/StreamingProviderTests.cpp
     Tests/ThreadJobRunnerTests.cpp

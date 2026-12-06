@@ -1,0 +1,96 @@
+#include "Features/RegionWatcher.h"
+
+#include "StreamingWorld.h"
+#include "TestWorld.h"
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <chrono>
+#include <string>
+#include <vector>
+
+using namespace CellTracking;
+using namespace std::chrono_literals;
+using TestWorld::CenterOf;
+
+// 테스트용 데이터는 5x5칸이 한 지역이다. X가 0–4인 칸과 5–9인 칸은 지역이 다르다.
+
+namespace
+{
+
+// 지역 진입 알림을 받은 순서대로 모으는 감시자.
+struct RecordedWatcher
+{
+    explicit RecordedWatcher(StreamingWorld& world)
+        : Watcher(world.Tracker, world.Loader)
+        , EnteredSubscription(
+              Watcher.RegionEntered.Subscribe([this](const std::string& name) { Entered.push_back(name); }))
+    {
+    }
+
+    RegionWatcher Watcher;
+    std::vector<std::string> Entered;
+    Subscription EnteredSubscription;
+};
+
+} // namespace
+
+TEST_CASE("걸어서 지역 경계를 넘으면 데이터를 기다리지 않고 바로 지역 진입을 알린다")
+{
+    StreamingWorld world;
+    RecordedWatcher recorded(world);
+    world.Tracker.Update(CenterOf({4, 5}), 0ms);
+    world.FinishJobsAndApplyAll();
+
+    // (5, 5)는 (4, 5)의 불러오는 반경 안이라 이미 적용되어 있다.
+    world.Tracker.Update(CenterOf({5, 5}), 100ms);
+
+    REQUIRE(recorded.Entered == std::vector<std::string>{"지역 0-1", "지역 1-1"});
+}
+
+TEST_CASE("지역 이름이 바뀔 때만 지역 진입을 알린다")
+{
+    StreamingWorld world;
+    RecordedWatcher recorded(world);
+    world.Tracker.Update(CenterOf({5, 5}), 0ms);
+    world.FinishJobsAndApplyAll();
+
+    world.Tracker.Update(CenterOf({6, 5}), 100ms);
+    world.FinishJobsAndApplyAll();
+    world.Tracker.Update(CenterOf({7, 5}), 100ms);
+    world.FinishJobsAndApplyAll();
+
+    REQUIRE(recorded.Entered == std::vector<std::string>{"지역 1-1"});
+    REQUIRE(recorded.Watcher.CurrentRegion() == "지역 1-1");
+}
+
+TEST_CASE("중심 칸 데이터가 아직 없으면 그 칸이 적용될 때 지역을 판정한다")
+{
+    StreamingWorld world;
+    RecordedWatcher recorded(world);
+    world.Tracker.Update(CenterOf({5, 5}), 0ms);
+    world.FinishJobsAndApplyAll();
+
+    world.Tracker.Teleport(CenterOf({15, 15}));
+    REQUIRE(recorded.Entered == std::vector<std::string>{"지역 1-1"});
+
+    world.FinishJobsAndApplyAll();
+    REQUIRE(recorded.Entered == std::vector<std::string>{"지역 1-1", "지역 3-3"});
+}
+
+TEST_CASE("기다리는 사이 중심 칸이 바뀌면 이전 칸의 판정은 버린다")
+{
+    StreamingWorld world;
+    RecordedWatcher recorded(world);
+    world.Tracker.Update(CenterOf({5, 5}), 0ms);
+    world.FinishJobsAndApplyAll();
+
+    // (15, 15)를 기다리다가 (14, 14)로 옮긴다. (15, 15)는 유지 반경 안이라 나중에 적용되지만,
+    // 이미 중심이 아니므로 그 지역("지역 3-3")은 알리지 않아야 한다.
+    world.Tracker.Teleport(CenterOf({15, 15}));
+    world.Tracker.Teleport(CenterOf({14, 14}));
+    world.FinishJobsAndApplyAll();
+
+    REQUIRE(world.Loader.FindContent({15, 15}) != nullptr);
+    REQUIRE(recorded.Entered == std::vector<std::string>{"지역 1-1", "지역 2-2"});
+}
