@@ -1,0 +1,199 @@
+#pragma once
+
+#include <algorithm>
+#include <cassert>
+#include <cstdint>
+#include <functional>
+#include <memory>
+#include <utility>
+#include <vector>
+
+namespace CellTracking
+{
+
+namespace Detail
+{
+
+// 구독을 풀 때 필요한 것만 남긴 인터페이스.
+// Subscription이 Event의 인자 타입을 몰라도 되게 한다.
+class IHandlerRegistry
+{
+public:
+    virtual ~IHandlerRegistry() = default;
+    virtual void Remove(std::uint64_t handlerId) = 0;
+};
+
+} // namespace Detail
+
+// 구독 핸들. 핸들이 사라지면 구독이 풀린다.
+// 구독 목록은 약한 참조로만 잡는다. 그래서 발행자가 먼저 사라져도 핸들은 안전하다.
+// 옮길 수는 있고 복사할 수는 없다. 구독 하나에 해제하는 쪽도 하나다.
+class [[nodiscard]] Subscription
+{
+public:
+    Subscription() = default;
+
+    Subscription(std::weak_ptr<Detail::IHandlerRegistry> registry, std::uint64_t handlerId)
+        : _registry(std::move(registry))
+        , _handlerId(handlerId)
+    {
+    }
+
+    ~Subscription()
+    {
+        Reset();
+    }
+
+    Subscription(Subscription&& other) noexcept
+        : _registry(std::move(other._registry))
+        , _handlerId(std::exchange(other._handlerId, 0))
+    {
+    }
+
+    Subscription& operator=(Subscription&& other) noexcept
+    {
+        if (this != &other)
+        {
+            Reset();
+            _registry = std::move(other._registry);
+            _handlerId = std::exchange(other._handlerId, 0);
+        }
+        return *this;
+    }
+
+    Subscription(const Subscription&) = delete;
+    Subscription& operator=(const Subscription&) = delete;
+
+    // 지금 구독을 푼다. 이미 풀렸거나 발행자가 사라졌으면 아무 일도 하지 않는다.
+    void Reset()
+    {
+        if (const std::shared_ptr<Detail::IHandlerRegistry> registry = _registry.lock())
+        {
+            registry->Remove(_handlerId);
+        }
+        _registry.reset();
+        _handlerId = 0;
+    }
+
+private:
+    std::weak_ptr<Detail::IHandlerRegistry> _registry;
+    std::uint64_t _handlerId = 0;
+};
+
+// 알림. 구독한 처리기들을 구독한 순서대로 부른다.
+//
+// 처리기 안에서 할 수 있는 것과 없는 것:
+// - 구독을 풀 수 있다. 풀린 처리기는 같은 알림 안에서도 그 뒤로 불리지 않는다
+// - 새로 구독할 수 있다. 새 처리기는 다음 알림부터 불린다
+// - 같은 알림을 다시 보낼 수 없다(assert)
+//
+// 한 스레드에서만 쓴다. 잠금이 없다.
+template <typename... TArgs>
+class Event
+{
+public:
+    using Handler = std::function<void(TArgs...)>;
+
+    Event()
+        : _registry(std::make_shared<Registry>())
+    {
+    }
+
+    // 구독 핸들이 이 객체의 구독 목록을 가리키므로 복사·이동하지 않는다.
+    Event(const Event&) = delete;
+    Event& operator=(const Event&) = delete;
+
+    [[nodiscard]] Subscription Subscribe(Handler handler)
+    {
+        assert(handler);
+        const std::uint64_t handlerId = _registry->Add(std::move(handler));
+        return Subscription(_registry, handlerId);
+    }
+
+    void Notify(TArgs... args)
+    {
+        _registry->Notify(args...);
+    }
+
+private:
+    class Registry final : public Detail::IHandlerRegistry
+    {
+    public:
+        std::uint64_t Add(Handler handler)
+        {
+            const std::uint64_t handlerId = _nextHandlerId++;
+            _entries.push_back(std::make_unique<Entry>(handlerId, std::move(handler)));
+            return handlerId;
+        }
+
+        void Remove(std::uint64_t handlerId) override
+        {
+            const auto found = std::find_if(_entries.begin(), _entries.end(),
+                                            [handlerId](const auto& entry) { return entry->Id == handlerId; });
+            if (found == _entries.end())
+            {
+                return;
+            }
+
+            if (_isNotifying)
+            {
+                // 알림 도중에 목록에서 빼면 도는 순서가 흐트러진다. 표시만 하고 알림이 끝난 뒤 뺀다.
+                (*found)->IsRemoved = true;
+                _hasRemovedEntry = true;
+            }
+            else
+            {
+                _entries.erase(found);
+            }
+        }
+
+        void Notify(TArgs... args)
+        {
+            assert(!_isNotifying && "알림 도중 같은 알림을 다시 보낼 수 없다");
+            _isNotifying = true;
+
+            // 알림 도중 새로 구독한 처리기는 이번에 부르지 않는다. 시작할 때의 개수만 돈다.
+            const std::size_t entryCount = _entries.size();
+            for (std::size_t i = 0; i < entryCount; ++i)
+            {
+                // 처리기가 새로 구독하면 목록이 다시 잡힐 수 있다.
+                // 항목은 unique_ptr로 따로 잡혀 있어 지금 부르는 처리기의 주소는 그대로다.
+                Entry& entry = *_entries[i];
+                if (!entry.IsRemoved)
+                {
+                    entry.Callback(args...);
+                }
+            }
+
+            _isNotifying = false;
+            if (_hasRemovedEntry)
+            {
+                std::erase_if(_entries, [](const auto& entry) { return entry->IsRemoved; });
+                _hasRemovedEntry = false;
+            }
+        }
+
+    private:
+        struct Entry
+        {
+            Entry(std::uint64_t id, Handler callback)
+                : Id(id)
+                , Callback(std::move(callback))
+            {
+            }
+
+            std::uint64_t Id = 0;
+            Handler Callback;
+            bool IsRemoved = false;
+        };
+
+        std::vector<std::unique_ptr<Entry>> _entries;
+        std::uint64_t _nextHandlerId = 1;
+        bool _isNotifying = false;
+        bool _hasRemovedEntry = false;
+    };
+
+    std::shared_ptr<Registry> _registry;
+};
+
+} // namespace CellTracking

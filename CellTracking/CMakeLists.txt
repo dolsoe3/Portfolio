@@ -1,12 +1,25 @@
+add_library(CellTracking
+    Source/Core/CellCoord.h
+    Source/Core/Event.h
+    Source/Core/GridLayout.h
+    Source/Core/GridLayout.cpp
+)
+target_include_directories(CellTracking PUBLIC Source)
+target_link_libraries(CellTracking PRIVATE CT_CompileOptions)
+
 add_executable(CellTrackingTests
     Tests/TestMain.cpp
+    Tests/TestPrinters.h
     Tests/BuildConfigTests.cpp
+    Tests/CellCoordTests.cpp
+    Tests/EventTests.cpp
+    Tests/GridLayoutTests.cpp
 )
 if (WIN32)
     target_sources(CellTrackingTests PRIVATE ${PROJECT_SOURCE_DIR}/CMake/Utf8CodePage.manifest)
     target_compile_definitions(CellTrackingTests PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 endif ()
-target_link_libraries(CellTrackingTests PRIVATE CT_CompileOptions Catch2::Catch2)
+target_link_libraries(CellTrackingTests PRIVATE CellTracking CT_CompileOptions Catch2::Catch2)
 
 # 테스트 실행 파일 하나를 CTest 테스트 하나로 등록한다.
 # catch_discover_tests는 Windows에서 한국어 테스트 이름이 든 목록을 시스템 코드 페이지로 읽다가 깨진다.
