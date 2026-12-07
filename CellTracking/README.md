@@ -292,6 +292,7 @@ ctest --test-dir Build -C Release --output-on-failure
 | 로더의 적용·해제 알림 처리기 안에서 `ApplyPendingResults`를 부르지 않는다 | 호출을 무시하고 경고를 알린다. 남은 결과는 다음 호출에서 적용된다 | [`CellLoader::ApplyPendingResults`](Source/Loading/CellLoader.h) |
 | 경고 처리기 안에서 경고를 낸 객체를 다시 부르지 않는다 | `Event`의 assert | [`CellTracker::SubscribeWarning`](Source/Tracking/CellTracker.h), [`CellLoader::SubscribeWarning`](Source/Loading/CellLoader.h) |
 | 격자의 칸 수는 1 이상, 칸 크기는 0보다 크다 | 정의되지 않은 동작. Debug에서는 assert, 바로잡을 안전한 값이 없다 | [`GridLayout`](Source/Core/GridLayout.h) |
+| 작업 실행기를 없앨 때 남은 작업은 짧고, 멈추는 중에 새 작업을 넣지 않는다 | 종료가 늦어지거나, 작업이 계속 작업을 넣으면 끝나지 않는다 | [`ThreadJobRunner`](Source/Loading/ThreadJobRunner.h) |
 | 칸 데이터 읽기는 늘 성공한다 | 빈 데이터를 그대로 적용한다 | [`ICellSource::Read`](Source/Loading/ICellSource.h) |
 | 알림은 한 스레드에서만 쓴다 | 데이터 경쟁. 막는 장치 없음 | [`Event`](Source/Core/Event.h) |
 | 알림 처리기 안에서 발행자(추적기·로더)를 없애지 않는다 | 알림이 돌아온 뒤 발행자가 해제된 멤버를 쓴다 | [`Event`](Source/Core/Event.h), [`CellTracker`](Source/Tracking/CellTracker.h), [`CellLoader`](Source/Loading/CellLoader.h) |

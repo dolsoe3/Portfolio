@@ -28,6 +28,11 @@ ThreadJobRunner::~ThreadJobRunner()
 void ThreadJobRunner::Submit(std::function<void()> job)
 {
     assert(job);
+    if (!job)
+    {
+        return;
+    }
+
     {
         const std::scoped_lock lock(_mutex);
         assert(!_isStopping);
@@ -38,7 +43,12 @@ void ThreadJobRunner::Submit(std::function<void()> job)
 
 void ThreadJobRunner::WaitUntilIdle()
 {
-    assert(std::this_thread::get_id() != _worker.get_id());
+    const bool isWorkerThread = std::this_thread::get_id() == _worker.get_id();
+    assert(!isWorkerThread);
+    if (isWorkerThread)
+    {
+        return;
+    }
 
     std::unique_lock lock(_mutex);
     _becameIdle.wait(lock, [this] { return _jobs.empty() && !_isRunningJob; });
