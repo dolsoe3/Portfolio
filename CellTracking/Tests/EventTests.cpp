@@ -80,6 +80,43 @@ TEST_CASE("알림 도중 구독을 풀면 그 뒤로 호출되지 않는다")
     REQUIRE(laterCallCount == 0);
 }
 
+TEST_CASE("처리기가 자기 구독을 풀어도 지금 도는 처리기는 끝까지 돈다")
+{
+    Event<> event;
+    int callCount = 0;
+    int valueSeenAfterReset = 0;
+
+    std::optional<Subscription> self;
+    self = event.Subscribe(
+        [&self, &callCount, &valueSeenAfterReset, value = std::make_shared<int>(7)]
+        {
+            ++callCount;
+            self.reset();
+            // 람다가 잡은 값은 처리기가 갖고 있다. 처리기가 이미 지워졌다면 여기서 해제된 메모리를 읽는다.
+            valueSeenAfterReset = *value;
+        });
+
+    event.Notify();
+    event.Notify();
+
+    REQUIRE(callCount == 1);
+    REQUIRE(valueSeenAfterReset == 7);
+}
+
+TEST_CASE("처리기 안에서 발행자를 없애도 알림은 끝까지 돈다")
+{
+    auto event = std::make_unique<Event<>>();
+    int laterCallCount = 0;
+    const Subscription destroyer = event->Subscribe([&event] { event.reset(); });
+    const Subscription later = event->Subscribe([&laterCallCount] { ++laterCallCount; });
+
+    event->Notify();
+
+    REQUIRE(event == nullptr);
+    // 알림을 시작할 때 있던 처리기는 이번 알림을 받는다.
+    REQUIRE(laterCallCount == 1);
+}
+
 TEST_CASE("알림 도중 새로 구독한 처리기는 다음 알림부터 호출된다")
 {
     Event<> event;

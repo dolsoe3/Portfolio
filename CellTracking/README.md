@@ -206,7 +206,8 @@ DiscoveryLog::DiscoveryLog(CellTracker& tracker)
 |---|---|---|
 | 구독 핸들이 사라짐 | 구독이 풀린다 | 핸들 소멸자에서 해제 |
 | 발행자가 먼저 사라짐 | 핸들은 아무 일도 하지 않는다 | 구독 목록은 `shared_ptr`, 핸들은 `weak_ptr`을 잡는다 |
-| 알림 도중 구독 해제 | 풀린 처리기는 같은 알림 안에서도 그 뒤로 불리지 않는다 | 표시만 하고 알림이 끝난 뒤 목록에서 뺀다 |
+| 알림 도중 구독 해제 | 풀린 처리기는 같은 알림 안에서도 그 뒤로 불리지 않는다. 자기 구독을 풀어도 지금 도는 처리기는 끝까지 돈다 | 표시만 하고 알림이 끝난 뒤 목록에서 뺀다 |
+| 처리기 안에서 발행자를 없앰 | 알림 자신은 끝까지 돈다. 발행자(추적기·로더)는 가정으로 막는다 | 알릴 때 구독 목록을 지역 `shared_ptr`로 붙잡는다 |
 | 알림 도중 새 구독 | 다음 알림부터 불린다 | 알림을 시작할 때의 개수만 돈다. 항목을 `unique_ptr`로 잡아 목록이 다시 잡혀도 처리기 주소는 그대로다 |
 | 알림 도중 같은 알림을 다시 보냄 | 허용하지 않는다 | assert |
 | 알림을 보내는 쪽 | 알림을 가진 클래스만 보낸다 | 알림 객체는 private, 바깥에는 구독 함수만 |
@@ -292,6 +293,7 @@ ctest --test-dir Build -C Release --output-on-failure
 | 경고 처리기 안에서 경고를 낸 객체를 다시 부르지 않는다 | `Event`의 assert | [`CellTracker::SubscribeWarning`](Source/Tracking/CellTracker.h), [`CellLoader::SubscribeWarning`](Source/Loading/CellLoader.h) |
 | 칸 데이터 읽기는 늘 성공한다 | 빈 데이터를 그대로 적용한다 | [`ICellSource::Read`](Source/Loading/ICellSource.h) |
 | 알림은 한 스레드에서만 쓴다 | 데이터 경쟁. 막는 장치 없음 | [`Event`](Source/Core/Event.h) |
+| 알림 처리기 안에서 발행자(추적기·로더)를 없애지 않는다 | 알림이 돌아온 뒤 발행자가 해제된 멤버를 쓴다 | [`Event`](Source/Core/Event.h), [`CellTracker`](Source/Tracking/CellTracker.h), [`CellLoader`](Source/Loading/CellLoader.h) |
 
 프로젝트 전체에 걸친 한계는 여기에 적는다.
 

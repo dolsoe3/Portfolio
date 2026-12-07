@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -90,6 +91,12 @@ private:
 // 가정: 한 스레드에서만 쓴다. 잠금이 없다.
 // 어기면: 구독 목록을 두 스레드가 동시에 고쳐 데이터 경쟁이 생긴다. 막는 장치는 없다.
 // 필요해지면: 구독 목록에 뮤텍스를 두고, 알릴 때는 부를 처리기를 잠금 안에서 복사해 잠금 밖에서 부른다.
+//
+// 가정: 처리기 안에서 이 알림을 가진 객체(발행자)를 없애지 않는다.
+// 어기면: 이 알림 자신은 알림이 끝날 때까지 구독 목록을 붙잡아 두어 끝까지 안전하게 돈다. 남은 처리기도 이번 알림은
+// 받는다.
+//         하지만 발행자는 Notify가 돌아온 뒤에도 자기 멤버를 쓰므로 해제된 메모리에 접근한다.
+// 필요해지면: 발행자를 없애는 일을 프레임 끝으로 미룬다. 또는 발행자가 알림마다 자기가 살아 있는지 확인한다.
 template <typename... TArgs>
 class Event
 {
@@ -105,16 +112,26 @@ public:
     Event(const Event&) = delete;
     Event& operator=(const Event&) = delete;
 
+    // 빈 처리기는 코드 실수라 Debug에서는 assert로 멈춘다.
+    // Release에서는 구독하지 않고 빈 핸들을 돌려준다. 저장하면 알릴 때 부를 수 없어 프로그램이 끝난다.
+    // 이 부품에는 경고를 보낼 곳이 없어 알리지는 않는다.
     [[nodiscard]] Subscription Subscribe(Handler handler)
     {
         assert(handler);
+        if (!handler)
+        {
+            return Subscription();
+        }
+
         const std::uint64_t handlerId = _registry->Add(std::move(handler));
         return Subscription(_registry, handlerId);
     }
 
     void Notify(TArgs... args)
     {
-        _registry->Notify(args...);
+        // 처리기가 발행자를 없애 이 객체가 사라져도, 알림이 끝날 때까지 구독 목록이 남도록 붙잡는다.
+        const std::shared_ptr<Registry> registry = _registry;
+        registry->Notify(args...);
     }
 
 private:
