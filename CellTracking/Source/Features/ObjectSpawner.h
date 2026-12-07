@@ -19,6 +19,10 @@ class ObjectSpawner
 public:
     explicit ObjectSpawner(CellLoader& loader);
 
+    // 구독 처리기가 this를 잡고 있으므로 복사·이동하지 않는다.
+    ObjectSpawner(const ObjectSpawner&) = delete;
+    ObjectSpawner& operator=(const ObjectSpawner&) = delete;
+
     [[nodiscard]] std::size_t LiveObjectCount() const;
     [[nodiscard]] std::size_t CountIn(CellCoord cell) const;
 

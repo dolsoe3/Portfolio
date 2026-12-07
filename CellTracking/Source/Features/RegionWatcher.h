@@ -24,6 +24,10 @@ class RegionWatcher
 public:
     RegionWatcher(CellTracker& tracker, CellLoader& loader);
 
+    // 구독 처리기가 this를 잡고 있고, 구독 핸들이 이 객체의 알림을 가리키므로 복사·이동하지 않는다.
+    RegionWatcher(const RegionWatcher&) = delete;
+    RegionWatcher& operator=(const RegionWatcher&) = delete;
+
     // 아직 판정한 적이 없으면 비어 있다.
     [[nodiscard]] const std::optional<std::string>& CurrentRegion() const;
 

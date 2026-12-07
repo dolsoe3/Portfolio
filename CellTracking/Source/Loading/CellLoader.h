@@ -37,6 +37,7 @@ public:
     // 추적기의 알림을 구독한다. 공급자는 이 로더보다 오래 살아야 한다.
     CellLoader(CellTracker& tracker, ICellDataProvider& provider);
 
+    // 구독 처리기가 this를 잡고 있고, 구독 핸들이 이 객체의 알림을 가리키므로 복사·이동하지 않는다.
     CellLoader(const CellLoader&) = delete;
     CellLoader& operator=(const CellLoader&) = delete;
 

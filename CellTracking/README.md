@@ -145,6 +145,10 @@ class DiscoveryLog
 {
 public:
     explicit DiscoveryLog(CellTracker& tracker);
+
+    // 구독 처리기가 this를 잡고 있고, 구독 핸들이 이 객체의 알림을 가리키므로 복사·이동하지 않는다.
+    DiscoveryLog(const DiscoveryLog&) = delete;
+    DiscoveryLog& operator=(const DiscoveryLog&) = delete;
     // ...
     [[nodiscard]] Subscription SubscribeCellDiscovered(std::function<void(CellCoord)> handler);
 
@@ -168,6 +172,7 @@ DiscoveryLog::DiscoveryLog(CellTracker& tracker)
 
 - 구독 핸들을 멤버로 들고 있으면, 기능 객체가 사라질 때 구독도 풀린다. 해제를 잊을 수 없다
 - 핸들을 마지막 멤버로 둔다. 멤버는 선언의 역순으로 사라지므로, 처리기가 쓰는 다른 멤버보다 먼저 구독이 풀린다
+- 복사를 막는다(이동도 함께 막힌다). 처리기가 `this`를 잡고 있어서, 옮기면 구독 핸들만 새 객체로 가고 처리기는 옛 객체를 부른다. 옮길 수 없음은 테스트의 `static_assert`가 고정한다
 - 알림 객체(`Event`)는 private으로 두고 구독 함수만 연다. 알림은 그 클래스만 보낼 수 있다. 기능도 자기 알림(여기서는 발견)을 같은 방식으로 연다
 - 칸 데이터가 필요한 기능은 로더의 `SubscribeCellApplied`·`SubscribeCellReleased`로 듣는다([`ObjectSpawner`](Source/Features/ObjectSpawner.h)). 둘 다 필요하면 둘 다 듣는다([`RegionWatcher`](Source/Features/RegionWatcher.h))
 

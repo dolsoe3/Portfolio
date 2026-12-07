@@ -7,6 +7,7 @@
 
 #include <chrono>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 using namespace CellTracking;
@@ -14,6 +15,10 @@ using namespace std::chrono_literals;
 using TestWorld::CenterOf;
 
 // 테스트용 데이터는 5x5칸이 한 지역이다. X가 0–4인 칸과 5–9인 칸은 지역이 다르다.
+
+// 구독 처리기가 this를 잡고 있다. 옮기면 처리기가 옛 객체를 부르므로 복사·이동을 막아 둔다.
+static_assert(!std::is_copy_constructible_v<RegionWatcher> && !std::is_move_constructible_v<RegionWatcher>);
+static_assert(!std::is_copy_assignable_v<RegionWatcher> && !std::is_move_assignable_v<RegionWatcher>);
 
 namespace
 {
@@ -27,6 +32,10 @@ struct RecordedWatcher
               Watcher.SubscribeRegionEntered([this](const std::string& name) { Entered.push_back(name); }))
     {
     }
+
+    // 구독 처리기가 this를 잡고 있으므로 복사·이동하지 않는다.
+    RecordedWatcher(const RecordedWatcher&) = delete;
+    RecordedWatcher& operator=(const RecordedWatcher&) = delete;
 
     RegionWatcher Watcher;
     std::vector<std::string> Entered;

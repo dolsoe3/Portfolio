@@ -15,11 +15,16 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 using namespace CellTracking;
 using namespace std::chrono_literals;
 using TestWorld::CenterOf;
+
+// 구독 처리기가 this를 잡고 있다. 옮기면 처리기가 옛 객체를 부르므로 복사·이동을 막아 둔다.
+static_assert(!std::is_copy_constructible_v<CellLoader> && !std::is_move_constructible_v<CellLoader>);
+static_assert(!std::is_copy_assignable_v<CellLoader> && !std::is_move_assignable_v<CellLoader>);
 
 namespace
 {
@@ -52,6 +57,10 @@ public:
               }))
     {
     }
+
+    // 구독 처리기가 this를 잡고 있으므로 복사·이동하지 않는다.
+    LoaderRecorder(const LoaderRecorder&) = delete;
+    LoaderRecorder& operator=(const LoaderRecorder&) = delete;
 
     std::vector<std::string> Events;
     std::map<std::string, int> AppliedCounts;

@@ -8,12 +8,17 @@
 #include <chrono>
 #include <set>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
 using namespace CellTracking;
 using namespace std::chrono_literals;
 using TestWorld::CenterOf;
+
+// 구독 핸들이 이 객체의 알림을 가리킨다. 옮기면 핸들이 옛 객체를 가리키므로 복사·이동을 막아 둔다.
+static_assert(!std::is_copy_constructible_v<CellTracker> && !std::is_move_constructible_v<CellTracker>);
+static_assert(!std::is_copy_assignable_v<CellTracker> && !std::is_move_assignable_v<CellTracker>);
 
 namespace
 {
@@ -42,6 +47,10 @@ public:
               }))
     {
     }
+
+    // 구독 처리기가 this를 잡고 있으므로 복사·이동하지 않는다.
+    TrackerRecorder(const TrackerRecorder&) = delete;
+    TrackerRecorder& operator=(const TrackerRecorder&) = delete;
 
     void Clear()
     {
@@ -244,4 +253,15 @@ TEST_CASE("순간 이동으로 겹치는 칸은 제거하지 않는다")
     REQUIRE(recorder.Diffs[0].Removed == std::vector<CellCoord>{{4, 4}, {4, 5}, {4, 6}});
     REQUIRE(tracker.ActiveCells().contains({5, 5}));
     REQUIRE(tracker.ActiveCells().contains({6, 5}));
+}
+
+TEST_CASE("같은 칸으로 순간 이동하면 알리지 않는다")
+{
+    CellTracker tracker = MakeTracker();
+    tracker.Update(WorldPosition{51.0f, 51.0f}, 0ms);
+    TrackerRecorder recorder(tracker);
+
+    tracker.Teleport(WorldPosition{58.0f, 59.0f});
+
+    REQUIRE(recorder.Order.empty());
 }

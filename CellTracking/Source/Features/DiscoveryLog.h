@@ -17,6 +17,10 @@ class DiscoveryLog
 public:
     explicit DiscoveryLog(CellTracker& tracker);
 
+    // 구독 처리기가 this를 잡고 있고, 구독 핸들이 이 객체의 알림을 가리키므로 복사·이동하지 않는다.
+    DiscoveryLog(const DiscoveryLog&) = delete;
+    DiscoveryLog& operator=(const DiscoveryLog&) = delete;
+
     [[nodiscard]] bool IsDiscovered(CellCoord cell) const;
     [[nodiscard]] std::size_t DiscoveredCount() const;
 

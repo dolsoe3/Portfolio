@@ -6,11 +6,16 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
+#include <type_traits>
 #include <vector>
 
 using namespace CellTracking;
 using namespace std::chrono_literals;
 using TestWorld::CenterOf;
+
+// 구독 처리기가 this를 잡고 있다. 옮기면 처리기가 옛 객체를 부르므로 복사·이동을 막아 둔다.
+static_assert(!std::is_copy_constructible_v<DiscoveryLog> && !std::is_move_constructible_v<DiscoveryLog>);
+static_assert(!std::is_copy_assignable_v<DiscoveryLog> && !std::is_move_assignable_v<DiscoveryLog>);
 
 TEST_CASE("처음 들어간 칸만 발견으로 기록한다")
 {

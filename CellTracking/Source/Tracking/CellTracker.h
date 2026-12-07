@@ -24,10 +24,15 @@ public:
     // 설정이 잘못되면 assert로 멈춘다. 설정은 만들기 전에 Validate()로 확인한다.
     CellTracker(GridLayout layout, TrackerConfig config);
 
+    // 구독 핸들이 이 객체의 알림을 가리키므로 복사·이동하지 않는다.
+    CellTracker(const CellTracker&) = delete;
+    CellTracker& operator=(const CellTracker&) = delete;
+
     // 경과 시간이 확인 주기만큼 쌓였을 때만 위치를 확인한다. 첫 확인은 기다리지 않는다.
     void Update(WorldPosition position, std::chrono::milliseconds elapsed);
 
-    // 순간 이동. 주기를 기다리지 않고 바로 확인하고, 알림에 순간 이동 표시를 붙인다.
+    // 순간 이동. 주기를 기다리지 않고 바로 확인한다.
+    // 중심 칸이 바뀌면 알림에 순간 이동 표시를 붙인다. 같은 칸이면 알리지 않는다.
     void Teleport(WorldPosition position);
 
     // 첫 확인 전에는 비어 있다.
