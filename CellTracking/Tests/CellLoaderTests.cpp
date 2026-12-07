@@ -5,7 +5,6 @@
 #include "Loading/StreamingProvider.h"
 #include "ManualJobRunner.h"
 #include "StreamingWorld.h"
-#include "TestPrinters.h"
 #include "TestWorld.h"
 
 #include <catch2/catch_test_macros.hpp>
@@ -140,7 +139,9 @@ TEST_CASE("제거됐다 다시 추가된 칸은 옛 요청의 결과를 버리�
     // "칸이 아직 필요한가"만 보면 옛 데이터가 적용된다.
     setup.FinishJobsAndApplyAll();
 
-    REQUIRE(setup.Loader.FindContent({5, 5})->RegionName == FakeCellSource::RegionNameOf({5, 5}, 2));
+    const CellContent* content = setup.Loader.FindContent({5, 5});
+    REQUIRE(content != nullptr);
+    REQUIRE(content->RegionName == FakeCellSource::RegionNameOf({5, 5}, 2));
     REQUIRE(setup.Loader.Stats().Applied == 9);
     REQUIRE(setup.Loader.Stats().Discarded == 18);
     REQUIRE(setup.Recorder.AppliedCounts.size() == 9);

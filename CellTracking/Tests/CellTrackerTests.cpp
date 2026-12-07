@@ -52,13 +52,6 @@ public:
     TrackerRecorder(const TrackerRecorder&) = delete;
     TrackerRecorder& operator=(const TrackerRecorder&) = delete;
 
-    void Clear()
-    {
-        Order.clear();
-        Centers.clear();
-        Diffs.clear();
-    }
-
     std::vector<std::string> Order;
     std::vector<CellCoord> Centers;
     std::vector<CellSetDiff> Diffs;
