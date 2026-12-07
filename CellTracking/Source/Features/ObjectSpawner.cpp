@@ -37,6 +37,7 @@ void ObjectSpawner::Despawn(CellCoord cell)
     const auto found = _liveObjects.find(cell);
     if (found == _liveObjects.end())
     {
+        // 이 생성기를 만들기 전에 적용된 칸이다. 만든 오브젝트가 없다(생성자 주석).
         return;
     }
 
