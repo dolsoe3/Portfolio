@@ -15,14 +15,21 @@ else ()
     target_compile_options(CT_CompileOptions INTERFACE -Wall -Wextra -Wpedantic -Werror)
 endif ()
 
-# 새니타이저. CI가 ThreadSanitizer 빌드에 쓴다. 예) -DCT_SANITIZER=thread
+# 새니타이저. 예) -DCT_SANITIZER=thread, -DCT_SANITIZER=address,undefined
+# Catch2까지 모든 대상에 건다. MSVC 표준 라이브러리는 AddressSanitizer로 컴파일한 코드와 아닌 코드를 섞으면 링크를 거부한다.
 set(CT_SANITIZER "" CACHE STRING "켤 새니타이저 이름(thread, address 등). 비우면 끈다")
 if (CT_SANITIZER)
     if (MSVC)
-        message(FATAL_ERROR "CT_SANITIZER는 GCC·Clang에서만 쓴다")
+        if (NOT CT_SANITIZER STREQUAL "address")
+            message(FATAL_ERROR "MSVC에서 CT_SANITIZER는 address만 쓸 수 있다")
+        endif ()
+        # 실행 시간 검사(/RTC)는 AddressSanitizer와 함께 쓸 수 없다. Debug 기본 옵션에서 뺀다.
+        string(REGEX REPLACE "/RTC[1csu]+" "" CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG}")
+        add_compile_options(/fsanitize=address /Zi)
+    else ()
+        add_compile_options(-fsanitize=${CT_SANITIZER} -fno-omit-frame-pointer -g)
+        add_link_options(-fsanitize=${CT_SANITIZER})
     endif ()
-    target_compile_options(CT_CompileOptions INTERFACE -fsanitize=${CT_SANITIZER} -fno-omit-frame-pointer -g)
-    target_link_options(CT_CompileOptions INTERFACE -fsanitize=${CT_SANITIZER})
 endif ()
 
 include(FetchContent)

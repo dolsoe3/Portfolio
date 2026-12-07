@@ -1,4 +1,4 @@
-# 빌드·테스트, 서식 검사, ThreadSanitizer를 돌린다.
+# 빌드·테스트, 서식 검사, ThreadSanitizer, AddressSanitizer를 돌린다.
 name: CI
 
 on:
@@ -53,6 +53,29 @@ jobs:
       # 스레드 테스트는 돌 때마다 순서가 달라질 수 있어 여러 번 돌린다.
       - name: Test
         run: ctest --test-dir Build --output-on-failure --repeat until-fail:20
+
+  # 해제된 메모리 접근과 정의되지 않은 동작을 잡는다.
+  # 수명 테스트(먼저 사라진 객체를 늦게 끝난 작업이 건드리지 않는가)는 이 빌드에서야 확실히 검증된다.
+  address-sanitizer:
+    name: Linux Clang AddressSanitizer
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # ThreadSanitizer와 같은 이유로 주소 무작위화 비트를 낮춘다.
+      - name: Lower mmap randomization for AddressSanitizer
+        run: sudo sysctl vm.mmap_rnd_bits=28
+
+      - name: Configure
+        run: cmake -S . -B Build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=clang++ -DCT_SANITIZER=address,undefined
+
+      - name: Build
+        run: cmake --build Build --parallel
+
+      - name: Test
+        env:
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+        run: ctest --test-dir Build --output-on-failure
 
   format:
     name: clang-format

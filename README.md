@@ -68,7 +68,8 @@ ctest --test-dir Build -C Release --output-on-failure
 ```
 
 - 경고를 오류로 처리한다(MSVC `/W4 /WX`, GCC·Clang `-Wall -Wextra -Wpedantic -Werror`)
-- GCC·Clang에서 `-DCT_SANITIZER=thread`를 주면 ThreadSanitizer로 빌드한다
+- `-DCT_SANITIZER=`로 새니타이저를 켠다. GCC·Clang은 `thread`, `address,undefined` 등, MSVC는 `address`만 된다
+  - MSVC AddressSanitizer 빌드는 Debug 기본 옵션의 실행 시간 검사(`/RTC`)를 뺀다. 실행할 때는 MSVC 도구 폴더(`bin\Hostx64\x64`)의 ASan 런타임 DLL이 PATH에 있어야 한다
 - 테스트 이름이 한국어라 Windows에서 두 가지를 손봤다
   - MSVC에 `/utf-8`을 준다. 소스는 BOM 없는 UTF-8이다
   - 테스트 실행 파일에 UTF-8 코드 페이지 매니페스트를 넣었다. 명령줄에서 한국어 이름으로 테스트를 골라 실행할 수 있다
@@ -78,4 +79,5 @@ CI(GitHub Actions, [.github/workflows/ci.yml](.github/workflows/ci.yml))는 push
 
 - Windows MSVC, Linux GCC, Linux Clang 빌드와 테스트
 - Linux Clang ThreadSanitizer 빌드, 테스트 20번 반복
+- Linux Clang AddressSanitizer·UndefinedBehaviorSanitizer 빌드. 수명 테스트(먼저 사라진 객체를 늦게 끝난 작업이 건드리지 않는가)는 이 빌드에서야 확실히 검증된다
 - clang-format 서식 검사
