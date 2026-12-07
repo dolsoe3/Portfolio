@@ -25,6 +25,16 @@ struct LoaderStats
     int Released = 0;
 };
 
+// 로더가 무시하거나 바로잡고 넘어간 잘못된 호출.
+enum class LoaderWarning
+{
+    // 이 로더의 적용·해제 알림 처리기 안에서 ApplyPendingResults를 불렀다. 호출을 무시했다.
+    ApplyInsideHandlerIgnored,
+
+    // ApplyPendingResults에 음수 개수를 넘겼다. 0으로 보았다.
+    NegativeMaxCountTreatedAsZero,
+};
+
 // 추적기의 칸 집합 변경을 받아 칸 데이터를 요청하고, 도착한 결과를 적용하고, 필요 없어진 칸을 해제한다.
 //
 // - 적용은 ApplyPendingResults()를 부를 때만 한다. 이 함수를 부르는 스레드가 곧 적용 스레드다
@@ -45,13 +55,20 @@ public:
     CellLoader& operator=(const CellLoader&) = delete;
 
     // 도착한 결과를 최대 maxCount개 적용하고, 적용한 개수를 돌려준다. 버린 결과는 세지 않는다.
-    // 한 프레임에 적용할 양을 나누려고 개수를 받는다.
+    // 한 프레임에 적용할 양을 나누려고 개수를 받는다. 음수는 0으로 보고 NegativeMaxCountTreatedAsZero 경고를 알린다.
+    //
+    // 가정: 이 로더의 적용·해제 알림 처리기 안에서 부르지 않는다. 준비 완료 처리기 안에서는 불러도 된다.
+    // 어기면: 호출을 무시하고 0을 돌려주며 ApplyInsideHandlerIgnored 경고를 알린다.
+    //         그대로 처리하면 적용 알림을 보내는 도중에 같은 알림을 다시 보내게 되어 도는 중인 구독 목록이 깨진다.
+    //         남은 결과는 대기열에 그대로 있어 다음 호출 때 적용된다.
+    // 필요해지면: 처리기 안에서 온 호출의 개수를 더해 두고, 지금 돌고 있는 적용이 그만큼 더 적용한다.
     int ApplyPendingResults(int maxCount);
 
     // 활성 칸이 모두 적용되었는가.
     [[nodiscard]] bool IsReady() const;
 
     // 적용된 칸의 데이터. 아직 적용되지 않았거나 활성 칸이 아니면 nullptr.
+    // 돌려준 포인터는 그 칸이 해제되거나 이 로더가 사라지면 무효다. 프레임을 넘겨 들고 있지 말고 필요할 때 다시 찾는다.
     [[nodiscard]] const CellContent* FindContent(CellCoord cell) const;
 
     [[nodiscard]] LoaderStats Stats() const;
@@ -66,6 +83,13 @@ public:
     // 순간 이동 뒤 "새 칸이 다 올 때까지 기다리기"에 쓴다.
     [[nodiscard]] Subscription SubscribeBecameReady(std::function<void()> handler);
 
+    // 잘못된 호출을 무시하거나 바로잡으면 처리기를 부른다. 로그를 남길지 메시지를 띄울지는 받는 쪽이 정한다.
+    //
+    // 가정: 이 처리기 안에서는 이 로더의 ApplyPendingResults를 부르지 않는다.
+    // 어기면: 경고 알림이 경고 알림 안에서 다시 나갈 수 있고, 그러면 Event의 assert에 걸린다.
+    // 필요해지면: 경고를 알리는 중에 생긴 경고는 다시 알리지 않고 건너뛴다.
+    [[nodiscard]] Subscription SubscribeWarning(std::function<void(LoaderWarning)> handler);
+
 private:
     void OnCellSetChanged(const CellSetDiff& diff);
     void ProcessQueuedDiffs();
@@ -76,6 +100,7 @@ private:
     Event<CellCoord, const CellContent&> _cellApplied;
     Event<CellCoord> _cellReleased;
     Event<> _becameReady;
+    Event<LoaderWarning> _warning;
 
     ICellDataProvider& _provider;
     std::shared_ptr<ResultQueue> _results;

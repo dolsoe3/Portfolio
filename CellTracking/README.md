@@ -288,7 +288,8 @@ ctest --test-dir Build -C Release --output-on-failure
 | 한계 | 어기면 | 적어 둔 곳 |
 |---|---|---|
 | 추적기의 알림 처리기 안에서 `Update`·`Teleport`를 부르지 않는다 | 호출을 무시하고 경고를 알린다. 다음 `Update`가 바로 확인한다 | [`CellTracker::Update`](Source/Tracking/CellTracker.h) |
-| 추적기 경고 처리기 안에서 추적기를 부르지 않는다 | `Event`의 assert | [`CellTracker::SubscribeWarning`](Source/Tracking/CellTracker.h) |
+| 로더의 적용·해제 알림 처리기 안에서 `ApplyPendingResults`를 부르지 않는다 | 호출을 무시하고 경고를 알린다. 남은 결과는 다음 호출에서 적용된다 | [`CellLoader::ApplyPendingResults`](Source/Loading/CellLoader.h) |
+| 경고 처리기 안에서 경고를 낸 객체를 다시 부르지 않는다 | `Event`의 assert | [`CellTracker::SubscribeWarning`](Source/Tracking/CellTracker.h), [`CellLoader::SubscribeWarning`](Source/Loading/CellLoader.h) |
 | 칸 데이터 읽기는 늘 성공한다 | 빈 데이터를 그대로 적용한다 | [`ICellSource::Read`](Source/Loading/ICellSource.h) |
 | 알림은 한 스레드에서만 쓴다 | 데이터 경쟁. 막는 장치 없음 | [`Event`](Source/Core/Event.h) |
 

@@ -228,6 +228,49 @@ TEST_CASE("적용 알림 처리기 안에서 순간 이동하면 그 칸의 해�
     REQUIRE(recorder.ReadyCount == 1);
 }
 
+TEST_CASE("적용 알림 처리기 안에서 부른 적용은 무시하고 경고를 알린다")
+{
+    StreamingSetup setup;
+    setup.Tracker.Update(CenterOf({5, 5}), 0ms);
+    setup.JobRunner.RunAll();
+    std::vector<LoaderWarning> warnings;
+    const Subscription warningSubscription =
+        setup.Loader.SubscribeWarning([&](LoaderWarning warning) { warnings.push_back(warning); });
+    int nestedAppliedCount = -1;
+    const Subscription nestedSubscription = setup.Loader.SubscribeCellApplied(
+        [&](CellCoord, const CellContent&)
+        {
+            if (nestedAppliedCount < 0)
+            {
+                nestedAppliedCount = setup.Loader.ApplyPendingResults(AllResults);
+            }
+        });
+
+    const int appliedCount = setup.Loader.ApplyPendingResults(1);
+
+    REQUIRE(appliedCount == 1);
+    REQUIRE(nestedAppliedCount == 0);
+    REQUIRE(warnings == std::vector<LoaderWarning>{LoaderWarning::ApplyInsideHandlerIgnored});
+    // 남은 결과는 대기열에 그대로 있어 다음 호출에서 적용된다.
+    REQUIRE(setup.Loader.ApplyPendingResults(AllResults) == 8);
+}
+
+TEST_CASE("적용 개수가 음수면 0으로 보고 경고를 알린다")
+{
+    StreamingSetup setup;
+    setup.Tracker.Update(CenterOf({5, 5}), 0ms);
+    setup.JobRunner.RunAll();
+    std::vector<LoaderWarning> warnings;
+    const Subscription warningSubscription =
+        setup.Loader.SubscribeWarning([&](LoaderWarning warning) { warnings.push_back(warning); });
+
+    const int appliedCount = setup.Loader.ApplyPendingResults(-1);
+
+    REQUIRE(appliedCount == 0);
+    REQUIRE(warnings == std::vector<LoaderWarning>{LoaderWarning::NegativeMaxCountTreatedAsZero});
+    REQUIRE(setup.Loader.Stats().Applied == 0);
+}
+
 TEST_CASE("로더가 먼저 사라져도 늦게 끝난 작업은 안전하다")
 {
     const auto source = std::make_shared<FakeCellSource>();

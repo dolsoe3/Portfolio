@@ -16,7 +16,16 @@ CellLoader::CellLoader(CellTracker& tracker, ICellDataProvider& provider)
 
 int CellLoader::ApplyPendingResults(int maxCount)
 {
-    assert(maxCount >= 0);
+    if (_isBusy)
+    {
+        _warning.Notify(LoaderWarning::ApplyInsideHandlerIgnored);
+        return 0;
+    }
+    if (maxCount < 0)
+    {
+        _warning.Notify(LoaderWarning::NegativeMaxCountTreatedAsZero);
+        return 0;
+    }
 
     const bool wasReady = IsReady();
     _isBusy = true;
@@ -39,7 +48,8 @@ int CellLoader::ApplyPendingResults(int maxCount)
         }
         _pendingRequests.erase(pending);
 
-        const auto [applied, isInserted] = _appliedContents.insert_or_assign(result->Cell, std::move(result->Content));
+        // 같은 칸을 해제 없이 두 번 적용하지 않는다. 기다리던 요청은 칸마다 하나뿐이다.
+        const auto [applied, isInserted] = _appliedContents.emplace(result->Cell, std::move(result->Content));
         assert(isInserted);
         ++_stats.Applied;
         ++appliedCount;
@@ -84,6 +94,11 @@ Subscription CellLoader::SubscribeCellReleased(std::function<void(CellCoord)> ha
 Subscription CellLoader::SubscribeBecameReady(std::function<void()> handler)
 {
     return _becameReady.Subscribe(std::move(handler));
+}
+
+Subscription CellLoader::SubscribeWarning(std::function<void(LoaderWarning)> handler)
+{
+    return _warning.Subscribe(std::move(handler));
 }
 
 void CellLoader::OnCellSetChanged(const CellSetDiff& diff)
