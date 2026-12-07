@@ -1,7 +1,6 @@
 #include "Tracking/CellTracker.h"
 
 #include <algorithm>
-#include <cassert>
 #include <utility>
 
 namespace CellTracking
@@ -27,14 +26,19 @@ CellTracker::CellTracker(GridLayout layout, TrackerConfig config)
 
 void CellTracker::Update(WorldPosition position, std::chrono::milliseconds elapsed)
 {
-    assert(elapsed >= std::chrono::milliseconds::zero());
-
     if (_isNotifying)
     {
         IgnoreCallInsideHandler(false);
         return;
     }
     ReportConfigCorrectionOnce();
+
+    // 쌓인 시간을 줄이면 확인이 그만큼 늦어진다. 거꾸로 간 시간은 흐르지 않은 것으로 본다.
+    if (elapsed < std::chrono::milliseconds::zero())
+    {
+        _warning.Notify(TrackerWarning::NegativeElapsedTreatedAsZero);
+        elapsed = std::chrono::milliseconds::zero();
+    }
 
     // 첫 확인은 주기를 기다리지 않는다. 시작하자마자 주변 칸이 필요하다.
     // 무시한 호출이 있었으면 그 확인이 한 프레임 늦은 것이므로 역시 기다리지 않는다.

@@ -22,6 +22,9 @@ enum class TrackerWarning
 
     // 잘못된 설정을 받아 CorrectedConfig()로 바로잡아 쓰고 있다. 첫 Update 또는 Teleport 때 한 번 알린다.
     InvalidConfigCorrected,
+
+    // Update에 음수 경과 시간을 넘겼다. 0으로 보았다.
+    NegativeElapsedTreatedAsZero,
 };
 
 // 추적 대상의 위치를 주기적으로 확인해 중심 칸과 활성 칸 집합을 갱신하고, 바뀌면 알린다.
@@ -41,6 +44,7 @@ public:
     CellTracker& operator=(const CellTracker&) = delete;
 
     // 경과 시간이 확인 주기만큼 쌓였을 때만 위치를 확인한다. 첫 확인은 기다리지 않는다.
+    // 음수 경과 시간은 0으로 보고 NegativeElapsedTreatedAsZero 경고를 알린다. 시간이 거꾸로 가도 상태는 깨지지 않는다.
     //
     // 가정: 이 추적기의 알림 처리기 안에서 부르지 않는다. Teleport도 같다.
     // 어기면: 호출을 무시하고 CallInsideHandlerIgnored 경고를 알린다.

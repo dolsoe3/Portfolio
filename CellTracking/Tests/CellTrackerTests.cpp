@@ -304,6 +304,24 @@ TEST_CASE("잘못된 설정은 바로잡아 쓰고 첫 Update 때 경고를 한 
     REQUIRE(tracker.ActiveCells().contains({6, 5}));
 }
 
+TEST_CASE("경과 시간이 음수면 0으로 보고 경고를 알린다")
+{
+    CellTracker tracker = MakeTracker();
+    tracker.Update(CenterOf({5, 5}), 0ms);
+    std::vector<TrackerWarning> warnings;
+    const Subscription warningSubscription =
+        tracker.SubscribeWarning([&](TrackerWarning warning) { warnings.push_back(warning); });
+    TrackerRecorder recorder(tracker);
+    tracker.Update(CenterOf({6, 5}), 99ms);
+
+    tracker.Update(CenterOf({6, 5}), -50ms);
+    tracker.Update(CenterOf({6, 5}), 1ms);
+
+    REQUIRE(warnings == std::vector<TrackerWarning>{TrackerWarning::NegativeElapsedTreatedAsZero});
+    // 음수를 그대로 더했다면 쌓인 시간이 50ms라 아직 확인하지 않는다.
+    REQUIRE(recorder.Centers == std::vector<CellCoord>{{6, 5}});
+}
+
 TEST_CASE("같은 칸으로 순간 이동하면 알리지 않는다")
 {
     CellTracker tracker = MakeTracker();
