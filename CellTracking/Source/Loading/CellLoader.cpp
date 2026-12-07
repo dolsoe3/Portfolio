@@ -19,6 +19,7 @@ int CellLoader::ApplyPendingResults(int maxCount)
     assert(maxCount >= 0);
 
     const bool wasReady = IsReady();
+    _isBusy = true;
     int appliedCount = 0;
     while (appliedCount < maxCount)
     {
@@ -43,7 +44,12 @@ int CellLoader::ApplyPendingResults(int maxCount)
         ++_stats.Applied;
         ++appliedCount;
         _cellApplied.Notify(applied->first, applied->second);
+
+        // 처리기가 추적기를 움직였으면 그 변경을 다음 결과를 꺼내기 전에 처리한다.
+        // 그래야 떠난 칸의 남은 결과를 적용하지 않고 버린다.
+        ProcessQueuedDiffs();
     }
+    _isBusy = false;
 
     NotifyIfBecameReady(wasReady);
     return appliedCount;
@@ -82,8 +88,37 @@ Subscription CellLoader::SubscribeBecameReady(std::function<void()> handler)
 
 void CellLoader::OnCellSetChanged(const CellSetDiff& diff)
 {
-    const bool wasReady = IsReady();
+    _queuedDiffs.push_back(diff);
 
+    // 하던 일이 있으면 그 일이 끝날 때 처리된다. 지금 처리하면 알리는 중인 칸 데이터를 지울 수 있고,
+    // 남은 처리기가 해제를 적용보다 먼저 받는다.
+    if (_isBusy)
+    {
+        return;
+    }
+
+    const bool wasReady = IsReady();
+    _isBusy = true;
+    ProcessQueuedDiffs();
+    _isBusy = false;
+    NotifyIfBecameReady(wasReady);
+}
+
+void CellLoader::ProcessQueuedDiffs()
+{
+    assert(_isBusy);
+
+    // 처리하는 동안 해제 알림의 처리기가 추적기를 움직이면 대기열 뒤에 더 붙는다. 비워질 때까지 돈다.
+    while (!_queuedDiffs.empty())
+    {
+        const CellSetDiff diff = std::move(_queuedDiffs.front());
+        _queuedDiffs.pop_front();
+        ProcessCellSetDiff(diff);
+    }
+}
+
+void CellLoader::ProcessCellSetDiff(const CellSetDiff& diff)
+{
     // 해제를 먼저 한다. 순간 이동처럼 많이 바뀔 때 옛 칸을 먼저 비워야 메모리가 겹쳐 늘지 않는다.
     for (const CellCoord cell : diff.Removed)
     {
@@ -108,8 +143,6 @@ void CellLoader::OnCellSetChanged(const CellSetDiff& diff)
         ++_stats.Requested;
         _provider.Request(cell, request, _results);
     }
-
-    NotifyIfBecameReady(wasReady);
 }
 
 void CellLoader::NotifyIfBecameReady(bool wasReady)

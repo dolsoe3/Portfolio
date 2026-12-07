@@ -198,6 +198,36 @@ TEST_CASE("순간 이동 뒤 새 칸이 모두 적용되면 준비 완료를 한
     REQUIRE(setup.Recorder.ReadyCount == 2);
 }
 
+TEST_CASE("적용 알림 처리기 안에서 순간 이동하면 그 칸의 해제는 적용 알림이 끝난 뒤에 알린다")
+{
+    StreamingWorld world;
+    world.Tracker.Update(CenterOf({5, 5}), 0ms);
+    world.JobRunner.RunAll();
+    // 먼저 구독한 처리기가 첫 칸의 적용을 받자마자 멀리 순간 이동한다.
+    bool hasTeleported = false;
+    const Subscription teleportSubscription = world.Loader.SubscribeCellApplied(
+        [&](CellCoord, const CellContent&)
+        {
+            if (!hasTeleported)
+            {
+                hasTeleported = true;
+                world.Tracker.Teleport(CenterOf({15, 15}));
+            }
+        });
+    LoaderRecorder recorder(world.Loader);
+
+    world.Loader.ApplyPendingResults(AllResults);
+
+    // 뒤에 구독한 처리기도 적용을 먼저 받고 해제는 그 뒤에 받는다. 남은 옛 칸 8개의 결과는 버린다.
+    REQUIRE(recorder.Events == std::vector<std::string>{"적용 (4, 4)", "해제 (4, 4)"});
+    REQUIRE(world.Loader.Stats().Discarded == 8);
+    REQUIRE(world.Loader.FindContent({4, 4}) == nullptr);
+
+    world.FinishJobsAndApplyAll();
+    REQUIRE(world.Loader.FindContent({15, 15}) != nullptr);
+    REQUIRE(recorder.ReadyCount == 1);
+}
+
 TEST_CASE("로더가 먼저 사라져도 늦게 끝난 작업은 안전하다")
 {
     const auto source = std::make_shared<FakeCellSource>();

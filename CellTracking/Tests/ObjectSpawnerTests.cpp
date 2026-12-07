@@ -39,3 +39,34 @@ TEST_CASE("칸이 적용되면 그 칸의 오브젝트를 만들고 해제되면
     REQUIRE(spawner.CountIn({4, 5}) == 0);
     REQUIRE(spawner.CountIn({8, 5}) == 1);
 }
+
+TEST_CASE("적용 알림 처리기 안에서 순간 이동해도 떠난 칸의 오브젝트는 남지 않는다")
+{
+    StreamingWorld world;
+    world.Tracker.Update(CenterOf({5, 5}), 0ms);
+    // 먼저 구독한 처리기가 첫 칸의 적용을 받자마자 멀리 순간 이동한다.
+    bool hasTeleported = false;
+    const Subscription teleportSubscription = world.Loader.SubscribeCellApplied(
+        [&](CellCoord, const CellContent&)
+        {
+            if (!hasTeleported)
+            {
+                hasTeleported = true;
+                world.Tracker.Teleport(CenterOf({15, 15}));
+            }
+        });
+    const ObjectSpawner spawner(world.Loader);
+
+    world.FinishJobsAndApplyAll();
+    world.FinishJobsAndApplyAll();
+
+    // 떠난 첫 칸은 만들었다가 지웠고, 남은 것은 순간 이동한 곳의 9칸뿐이다.
+    REQUIRE(spawner.CountIn({4, 4}) == 0);
+    REQUIRE(spawner.LiveObjectCount() == 9);
+
+    // 돌아오면 첫 칸을 다시 만든다. 지난번 칸 기록이 남아 있었다면 여기서 어긋난다.
+    world.Tracker.Teleport(CenterOf({5, 5}));
+    world.FinishJobsAndApplyAll();
+    REQUIRE(spawner.CountIn({4, 4}) == 1);
+    REQUIRE(spawner.LiveObjectCount() == 9);
+}

@@ -8,6 +8,7 @@
 #include "Tracking/CellSetDiff.h"
 #include "Tracking/CellTracker.h"
 
+#include <deque>
 #include <functional>
 #include <memory>
 #include <unordered_map>
@@ -29,6 +30,8 @@ struct LoaderStats
 // - 적용은 ApplyPendingResults()를 부를 때만 한다. 이 함수를 부르는 스레드가 곧 적용 스레드다
 // - 결과는 요청 번호가 지금 기다리는 번호와 같을 때만 적용한다. 그 밖의 결과는 버린다
 // - 데이터를 어디서 가져오는지는 공급자가 정한다. 공급자를 바꿔도 이 클래스와 알림 순서는 그대로다
+// - 이 로더의 알림 처리기가 추적기를 움직여도 된다. 그 칸 집합 변경은 하던 일(지금 보내는 알림)이 끝난 뒤
+//   차례대로 처리한다. 알리는 중인 칸 데이터를 지우지 않고, 처리기마다 적용 → 해제 순서가 지켜진다
 //
 // 이 클래스는 한 스레드에서만 쓴다.
 class CellLoader
@@ -65,6 +68,8 @@ public:
 
 private:
     void OnCellSetChanged(const CellSetDiff& diff);
+    void ProcessQueuedDiffs();
+    void ProcessCellSetDiff(const CellSetDiff& diff);
     void NotifyIfBecameReady(bool wasReady);
 
     // 알림은 이 클래스만 보낸다. 바깥에는 구독 함수만 연다.
@@ -80,6 +85,11 @@ private:
     std::unordered_map<CellCoord, CellContent> _appliedContents;
     RequestId _nextRequestId = 1;
     LoaderStats _stats;
+
+    // 상태를 바꾸거나 알리는 중인가.
+    // 이때 온 칸 집합 변경은 바로 처리하지 않고 대기열에 두었다가, 하던 일이 끝나면 들어온 순서대로 처리한다.
+    bool _isBusy = false;
+    std::deque<CellSetDiff> _queuedDiffs;
 
     // 마지막에 둔다. 가장 먼저 사라져 구독을 풀고, 그다음에 나머지 멤버가 사라진다.
     Subscription _cellSetSubscription;
