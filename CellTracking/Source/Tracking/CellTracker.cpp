@@ -29,8 +29,15 @@ void CellTracker::Update(WorldPosition position, std::chrono::milliseconds elaps
 {
     assert(elapsed >= std::chrono::milliseconds::zero());
 
+    if (_isNotifying)
+    {
+        IgnoreCallInsideHandler(false);
+        return;
+    }
+
     // 첫 확인은 주기를 기다리지 않는다. 시작하자마자 주변 칸이 필요하다.
-    if (_centerCell.has_value())
+    // 무시한 호출이 있었으면 그 확인이 한 프레임 늦은 것이므로 역시 기다리지 않는다.
+    if (_centerCell.has_value() && !_hasIgnoredCall)
     {
         _sinceLastCheck += elapsed;
         if (_sinceLastCheck < _config.CheckInterval)
@@ -41,12 +48,23 @@ void CellTracker::Update(WorldPosition position, std::chrono::milliseconds elaps
 
     // 남은 시간을 넘기지 않고 0으로 돌린다. 한 번 늦어졌다고 몰아서 여러 번 확인할 이유가 없다.
     _sinceLastCheck = std::chrono::milliseconds::zero();
-    CheckPosition(position, false);
+    const bool isJump = _hasIgnoredJump;
+    _hasIgnoredCall = false;
+    _hasIgnoredJump = false;
+    CheckPosition(position, isJump);
 }
 
 void CellTracker::Teleport(WorldPosition position)
 {
+    if (_isNotifying)
+    {
+        IgnoreCallInsideHandler(true);
+        return;
+    }
+
     _sinceLastCheck = std::chrono::milliseconds::zero();
+    _hasIgnoredCall = false;
+    _hasIgnoredJump = false;
     CheckPosition(position, true);
 }
 
@@ -68,6 +86,11 @@ Subscription CellTracker::SubscribeCenterCellChanged(std::function<void(CellCoor
 Subscription CellTracker::SubscribeCellSetChanged(std::function<void(const CellSetDiff&)> handler)
 {
     return _cellSetChanged.Subscribe(std::move(handler));
+}
+
+Subscription CellTracker::SubscribeWarning(std::function<void(TrackerWarning)> handler)
+{
+    return _warning.Subscribe(std::move(handler));
 }
 
 void CellTracker::CheckPosition(WorldPosition position, bool isJump)
@@ -107,11 +130,20 @@ void CellTracker::CheckPosition(WorldPosition position, bool isJump)
     _activeCells.insert(diff.Added.begin(), diff.Added.end());
 
     // 상태를 다 바꾼 뒤에 알린다. 받는 쪽이 ActiveCells()를 읽으면 바뀐 뒤의 집합을 본다.
+    _isNotifying = true;
     _centerCellChanged.Notify(newCenter);
     if (!diff.IsEmpty())
     {
         _cellSetChanged.Notify(diff);
     }
+    _isNotifying = false;
+}
+
+void CellTracker::IgnoreCallInsideHandler(bool isJump)
+{
+    _hasIgnoredCall = true;
+    _hasIgnoredJump = _hasIgnoredJump || isJump;
+    _warning.Notify(TrackerWarning::CallInsideHandlerIgnored);
 }
 
 } // namespace CellTracking

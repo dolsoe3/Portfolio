@@ -255,6 +255,44 @@ TEST_CASE("순간 이동으로 겹치는 칸은 제거하지 않는다")
     REQUIRE(tracker.ActiveCells().contains({6, 5}));
 }
 
+TEST_CASE("알림 처리기 안에서 부른 순간 이동은 무시하고 경고를 알린다")
+{
+    CellTracker tracker = MakeTracker();
+    tracker.Update(CenterOf({5, 5}), 0ms);
+    std::vector<TrackerWarning> warnings;
+    const Subscription warningSubscription =
+        tracker.SubscribeWarning([&](TrackerWarning warning) { warnings.push_back(warning); });
+    const Subscription teleportSubscription =
+        tracker.SubscribeCenterCellChanged([&](CellCoord) { tracker.Teleport(CenterOf({15, 15})); });
+    TrackerRecorder recorder(tracker);
+
+    tracker.Update(CenterOf({6, 5}), 100ms);
+
+    REQUIRE(warnings == std::vector<TrackerWarning>{TrackerWarning::CallInsideHandlerIgnored});
+    // 뒤에 구독한 처리기도 바깥 알림을 끝까지 받고, 상태는 바깥 확인의 결과 그대로다.
+    REQUIRE(recorder.Centers == std::vector<CellCoord>{{6, 5}});
+    REQUIRE(recorder.Diffs.size() == 1);
+    REQUIRE(tracker.CenterCell() == CellCoord{6, 5});
+}
+
+TEST_CASE("무시한 순간 이동은 다음 Update에서 주기를 기다리지 않고 순간 이동으로 확인한다")
+{
+    CellTracker tracker = MakeTracker();
+    tracker.Update(CenterOf({5, 5}), 0ms);
+    Subscription teleportSubscription =
+        tracker.SubscribeCenterCellChanged([&](CellCoord) { tracker.Teleport(CenterOf({15, 15})); });
+    tracker.Update(CenterOf({6, 5}), 100ms);
+    teleportSubscription.Reset();
+    TrackerRecorder recorder(tracker);
+
+    // 게임은 순간 이동한 위치를 다음 프레임에 넘긴다. 확인 주기는 아직 차지 않았다.
+    tracker.Update(CenterOf({15, 15}), 1ms);
+
+    REQUIRE(recorder.Centers == std::vector<CellCoord>{{15, 15}});
+    REQUIRE(recorder.Diffs.size() == 1);
+    REQUIRE(recorder.Diffs[0].IsJump);
+}
+
 TEST_CASE("같은 칸으로 순간 이동하면 알리지 않는다")
 {
     CellTracker tracker = MakeTracker();

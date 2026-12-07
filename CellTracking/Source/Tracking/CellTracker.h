@@ -14,6 +14,13 @@
 namespace CellTracking
 {
 
+// 추적기가 무시하고 넘어간 잘못된 호출.
+enum class TrackerWarning
+{
+    // 이 추적기의 알림 처리기 안에서 Update나 Teleport를 불렀다.
+    CallInsideHandlerIgnored,
+};
+
 // 추적 대상의 위치를 주기적으로 확인해 중심 칸과 활성 칸 집합을 갱신하고, 바뀌면 알린다.
 //
 // 누가 알림을 듣는지, 칸에 어떤 데이터가 있는지는 모른다.
@@ -29,10 +36,18 @@ public:
     CellTracker& operator=(const CellTracker&) = delete;
 
     // 경과 시간이 확인 주기만큼 쌓였을 때만 위치를 확인한다. 첫 확인은 기다리지 않는다.
+    //
+    // 가정: 이 추적기의 알림 처리기 안에서 부르지 않는다. Teleport도 같다.
+    // 어기면: 호출을 무시하고 CallInsideHandlerIgnored 경고를 알린다.
+    //         그대로 처리하면 바깥 알림이 끝나기 전에 상태가 바뀌어, 남은 처리기가 낡은 차이를 받는다.
+    //         위치는 다음 Update가 다시 넘겨주므로, 다음 Update는 주기를 기다리지 않고 확인한다.
+    //         무시한 호출이 순간 이동이었으면 그 확인에 순간 이동 표시를 붙인다.
+    // 필요해지면: 처리기 안에서 온 호출을 위치와 함께 기록해 두고, 바깥 알림이 끝난 뒤 이어서 처리한다.
     void Update(WorldPosition position, std::chrono::milliseconds elapsed);
 
     // 순간 이동. 주기를 기다리지 않고 바로 확인한다.
     // 중심 칸이 바뀌면 알림에 순간 이동 표시를 붙인다. 같은 칸이면 알리지 않는다.
+    // 알림 처리기 안에서 부를 때의 규칙은 Update와 같다.
     void Teleport(WorldPosition position);
 
     // 첫 확인 전에는 비어 있다.
@@ -47,18 +62,36 @@ public:
     // 중심 칸 변경을 먼저 알리고 그다음에 알린다.
     [[nodiscard]] Subscription SubscribeCellSetChanged(std::function<void(const CellSetDiff&)> handler);
 
+    // 잘못된 호출을 무시하면 처리기를 부른다. 로그를 남길지 메시지를 띄울지는 받는 쪽이 정한다.
+    //
+    // 가정: 이 처리기 안에서는 추적기의 Update·Teleport를 부르지 않는다.
+    // 어기면: 그 호출도 무시되고, 경고 알림이 경고 알림 안에서 다시 나가 Event의 assert에 걸린다.
+    // 필요해지면: 경고를 알리는 중에 생긴 경고는 다시 알리지 않고 건너뛴다.
+    [[nodiscard]] Subscription SubscribeWarning(std::function<void(TrackerWarning)> handler);
+
 private:
     void CheckPosition(WorldPosition position, bool isJump);
+    void IgnoreCallInsideHandler(bool isJump);
 
     // 알림은 이 클래스만 보낸다. 바깥에는 구독 함수만 연다.
     Event<CellCoord> _centerCellChanged;
     Event<const CellSetDiff&> _cellSetChanged;
+    Event<TrackerWarning> _warning;
 
     GridLayout _layout;
     TrackerConfig _config;
     std::optional<CellCoord> _centerCell;
     std::unordered_set<CellCoord> _activeCells;
     std::chrono::milliseconds _sinceLastCheck{0};
+
+    // 알림을 보내는 중인가. 이때 온 Update·Teleport는 무시한다.
+    bool _isNotifying = false;
+
+    // 무시한 호출이 있었는가. 다음 Update는 주기를 기다리지 않고 확인한다.
+    bool _hasIgnoredCall = false;
+
+    // 무시한 호출 가운데 순간 이동이 있었는가. 다음 확인에 순간 이동 표시를 붙인다.
+    bool _hasIgnoredJump = false;
 };
 
 } // namespace CellTracking
