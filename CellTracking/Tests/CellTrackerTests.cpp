@@ -59,6 +59,27 @@ private:
     Subscription _cellSetSubscription;
 };
 
+// (5, 5)에서 시작해 옆 칸 (6, 5)와 10번 왕복하는 동안 추가로 알린 칸 수. 불러오는 반경은 1이다.
+std::size_t CountAddedCellsInRoundTrips(int retainRadius)
+{
+    CellTracker tracker(TestWorld::MakeLayout(), TrackerConfig{1, retainRadius, TestWorld::CheckInterval});
+    TrackerRecorder recorder(tracker);
+
+    tracker.Update(CenterOf({5, 5}), 0ms);
+    for (int i = 0; i < 10; ++i)
+    {
+        tracker.Update(CenterOf({6, 5}), 100ms);
+        tracker.Update(CenterOf({5, 5}), 100ms);
+    }
+
+    std::size_t addedCount = 0;
+    for (const CellSetDiff& diff : recorder.Diffs)
+    {
+        addedCount += diff.Added.size();
+    }
+    return addedCount;
+}
+
 } // namespace
 
 TEST_CASE("첫 확인은 주기를 기다리지 않고 불러오는 반경 안 칸을 모두 추가로 알린다")
@@ -161,6 +182,17 @@ TEST_CASE("경계를 왕복해도 칸은 한 번만 추가된다")
     REQUIRE(removedCount == 0);
 }
 
+TEST_CASE("유지 반경이 불러오는 반경과 같으면 경계를 왕복할 때마다 칸을 다시 추가한다")
+{
+    const std::size_t sameRadiusCount = CountAddedCellsInRoundTrips(1);
+    const std::size_t widerRadiusCount = CountAddedCellsInRoundTrips(2);
+
+    // 같으면 옆 칸으로 갈 때마다 반대편 열 3칸을 지우고, 돌아오면 다시 추가한다. 처음 9칸 + 이동 20번 × 3칸.
+    REQUIRE(sameRadiusCount == 69);
+    // 한 칸 넓히면 처음 9칸 + 오른쪽 열 3칸뿐이다.
+    REQUIRE(widerRadiusCount == 12);
+}
+
 TEST_CASE("중심 칸 변경을 칸 집합 변경보다 먼저 알린다")
 {
     CellTracker tracker = MakeTracker();
@@ -207,6 +239,8 @@ TEST_CASE("순간 이동으로 겹치는 칸은 제거하지 않는다")
     tracker.Teleport(CenterOf({7, 5}));
 
     REQUIRE(recorder.Diffs.size() == 1);
+    // 통째로 바꾸면 9칸을 다시 추가하겠지만, 겹치는 칸을 두므로 새로 필요한 두 열 6칸만 추가한다.
+    REQUIRE(recorder.Diffs[0].Added.size() == 6);
     REQUIRE(recorder.Diffs[0].Removed == std::vector<CellCoord>{{4, 4}, {4, 5}, {4, 6}});
     REQUIRE(tracker.ActiveCells().contains({5, 5}));
     REQUIRE(tracker.ActiveCells().contains({6, 5}));
