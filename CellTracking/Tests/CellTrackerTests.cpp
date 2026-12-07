@@ -6,6 +6,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <chrono>
+#include <limits>
 #include <set>
 #include <string>
 #include <type_traits>
@@ -320,6 +321,26 @@ TEST_CASE("경과 시간이 음수면 0으로 보고 경고를 알린다")
     REQUIRE(warnings == std::vector<TrackerWarning>{TrackerWarning::NegativeElapsedTreatedAsZero});
     // 음수를 그대로 더했다면 쌓인 시간이 50ms라 아직 확인하지 않는다.
     REQUIRE(recorder.Centers == std::vector<CellCoord>{{6, 5}});
+}
+
+TEST_CASE("위치가 NaN이면 호출을 무시하고 경고를 알린다")
+{
+    CellTracker tracker = MakeTracker();
+    tracker.Update(CenterOf({5, 5}), 0ms);
+    std::vector<TrackerWarning> warnings;
+    const Subscription warningSubscription =
+        tracker.SubscribeWarning([&](TrackerWarning warning) { warnings.push_back(warning); });
+    TrackerRecorder recorder(tracker);
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+
+    tracker.Update(WorldPosition{nan, 50.0f}, 100ms);
+    tracker.Teleport(WorldPosition{50.0f, nan});
+
+    const std::vector<TrackerWarning> expected = {TrackerWarning::InvalidPositionIgnored,
+                                                  TrackerWarning::InvalidPositionIgnored};
+    REQUIRE(warnings == expected);
+    REQUIRE(recorder.Order.empty());
+    REQUIRE(tracker.CenterCell() == CellCoord{5, 5});
 }
 
 TEST_CASE("같은 칸으로 순간 이동하면 알리지 않는다")

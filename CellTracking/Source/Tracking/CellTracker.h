@@ -25,6 +25,9 @@ enum class TrackerWarning
 
     // Update에 음수 경과 시간을 넘겼다. 0으로 보았다.
     NegativeElapsedTreatedAsZero,
+
+    // Update나 Teleport에 NaN 위치를 넘겼다. 호출을 무시했다.
+    InvalidPositionIgnored,
 };
 
 // 추적 대상의 위치를 주기적으로 확인해 중심 칸과 활성 칸 집합을 갱신하고, 바뀌면 알린다.
@@ -49,6 +52,8 @@ public:
 
     // 경과 시간이 확인 주기만큼 쌓였을 때만 위치를 확인한다. 첫 확인은 기다리지 않는다.
     // 음수 경과 시간은 0으로 보고 NegativeElapsedTreatedAsZero 경고를 알린다. 시간이 거꾸로 가도 상태는 깨지지 않는다.
+    // NaN 위치는 어느 칸인지 정할 수 없어 호출을 무시하고(경과 시간도 세지 않는다) InvalidPositionIgnored 경고를
+    // 알린다. 중심 칸은 그대로 남는다.
     //
     // 가정: 이 추적기의 알림 처리기 안에서 부르지 않는다. Teleport도 같다.
     // 어기면: 호출을 무시하고 CallInsideHandlerIgnored 경고를 알린다.
@@ -60,7 +65,7 @@ public:
 
     // 순간 이동. 주기를 기다리지 않고 바로 확인한다.
     // 중심 칸이 바뀌면 알림에 순간 이동 표시를 붙인다. 같은 칸이면 알리지 않는다.
-    // 알림 처리기 안에서 부를 때의 규칙은 Update와 같다.
+    // 알림 처리기 안에서 부를 때의 규칙과 NaN 위치를 다루는 방식은 Update와 같다.
     void Teleport(WorldPosition position);
 
     // 첫 확인 전에는 비어 있다.

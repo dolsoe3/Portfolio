@@ -1,6 +1,7 @@
 #include "Tracking/CellTracker.h"
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace CellTracking
@@ -13,6 +14,12 @@ namespace
 bool IsBeforeInRowOrder(CellCoord a, CellCoord b)
 {
     return a.Y != b.Y ? a.Y < b.Y : a.X < b.X;
+}
+
+// NaN은 어느 칸으로도 바꿀 수 없다. 무한대는 격자가 가장자리 칸으로 붙이므로 괜찮다.
+bool IsUsablePosition(WorldPosition position)
+{
+    return !std::isnan(position.X) && !std::isnan(position.Y);
 }
 
 } // namespace
@@ -32,6 +39,11 @@ void CellTracker::Update(WorldPosition position, std::chrono::milliseconds elaps
         return;
     }
     ReportConfigCorrectionOnce();
+    if (!IsUsablePosition(position))
+    {
+        _warning.Notify(TrackerWarning::InvalidPositionIgnored);
+        return;
+    }
 
     // 쌓인 시간을 줄이면 확인이 그만큼 늦어진다. 거꾸로 간 시간은 흐르지 않은 것으로 본다.
     if (elapsed < std::chrono::milliseconds::zero())
@@ -67,6 +79,11 @@ void CellTracker::Teleport(WorldPosition position)
         return;
     }
     ReportConfigCorrectionOnce();
+    if (!IsUsablePosition(position))
+    {
+        _warning.Notify(TrackerWarning::InvalidPositionIgnored);
+        return;
+    }
 
     _sinceLastCheck = std::chrono::milliseconds::zero();
     _hasIgnoredCall = false;
