@@ -42,11 +42,6 @@ CellCoord GridLayout::ToCell(WorldPosition position) const
     };
 }
 
-bool GridLayout::Contains(CellCoord cell) const
-{
-    return cell.X >= 0 && cell.X < _columnCount && cell.Y >= 0 && cell.Y < _rowCount;
-}
-
 std::vector<CellCoord> GridLayout::CellsWithin(CellCoord center, int radius) const
 {
     assert(radius >= 0);

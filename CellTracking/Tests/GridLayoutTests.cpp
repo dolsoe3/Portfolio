@@ -49,16 +49,6 @@ TEST_CASE("월드 밖 위치는 가장자리 칸으로 붙인다")
     REQUIRE(layout.ToCell(WorldPosition{1.0e30f, -1.0e30f}) == CellCoord{9, 0});
 }
 
-TEST_CASE("격자 안의 칸만 포함한다고 답한다")
-{
-    const GridLayout layout = MakeTenByTenGrid();
-
-    REQUIRE(layout.Contains(CellCoord{0, 0}));
-    REQUIRE(layout.Contains(CellCoord{9, 9}));
-    REQUIRE_FALSE(layout.Contains(CellCoord{10, 0}));
-    REQUIRE_FALSE(layout.Contains(CellCoord{0, -1}));
-}
-
 TEST_CASE("반경 0의 칸 목록은 중심 칸 하나다")
 {
     const GridLayout layout = MakeTenByTenGrid();

@@ -24,8 +24,6 @@ public:
     // 추적 대상이 월드 경계를 조금 벗어나도 주변 칸 계산이 끊기지 않게 하려고.
     [[nodiscard]] CellCoord ToCell(WorldPosition position) const;
 
-    [[nodiscard]] bool Contains(CellCoord cell) const;
-
     // center에서 radius칸 안에 있는 칸들. 월드 밖 칸은 뺀다.
     // 순서는 아래 행부터, 같은 행에서는 왼쪽부터다. 순서가 정해져 있어야 알림 순서도 정해진다.
     [[nodiscard]] std::vector<CellCoord> CellsWithin(CellCoord center, int radius) const;
