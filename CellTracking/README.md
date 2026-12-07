@@ -76,10 +76,10 @@
 
 **알림 두 종류.** 추적기는 두 가지를 알린다. 쓰는 쪽은 필요한 것만 구독한다.
 
-| 알림 | 인자 | 듣는 쪽 예 |
+| 알림 (구독 함수) | 인자 | 듣는 쪽 예 |
 |---|---|---|
-| `CenterCellChanged` | 새 중심 칸 | 지역 판정, 발견 기록 |
-| `CellSetChanged` | 추가된 칸, 제거된 칸, 순간 이동 여부 | 칸 데이터 로더 |
+| 중심 칸 변경 (`SubscribeCenterCellChanged`) | 새 중심 칸 | 지역 판정, 발견 기록 |
+| 칸 집합 변경 (`SubscribeCellSetChanged`) | 추가된 칸, 제거된 칸, 순간 이동 여부 | 칸 데이터 로더 |
 
 중심 칸 변경을 먼저 알리고, 상태를 다 바꾼 뒤에 알린다. 알림을 받는 쪽이 `ActiveCells()`를 읽으면 바뀐 뒤의 집합을 본다.
 
@@ -146,10 +146,12 @@ class DiscoveryLog
 public:
     explicit DiscoveryLog(CellTracker& tracker);
     // ...
-    Event<CellCoord> CellDiscovered;
+    [[nodiscard]] Subscription SubscribeCellDiscovered(std::function<void(CellCoord)> handler);
 
 private:
     void OnCenterCellChanged(CellCoord center);
+
+    Event<CellCoord> _cellDiscovered;
 
     std::unordered_set<CellCoord> _discoveredCells;
 
@@ -159,15 +161,15 @@ private:
 
 ```cpp
 DiscoveryLog::DiscoveryLog(CellTracker& tracker)
-    : _centerSubscription(
-          tracker.CenterCellChanged.Subscribe([this](CellCoord center) { OnCenterCellChanged(center); }))
+    : _centerSubscription(tracker.SubscribeCenterCellChanged([this](CellCoord center) { OnCenterCellChanged(center); }))
 {
 }
 ```
 
 - 구독 핸들을 멤버로 들고 있으면, 기능 객체가 사라질 때 구독도 풀린다. 해제를 잊을 수 없다
 - 핸들을 마지막 멤버로 둔다. 멤버는 선언의 역순으로 사라지므로, 처리기가 쓰는 다른 멤버보다 먼저 구독이 풀린다
-- 칸 데이터가 필요한 기능은 로더의 `CellApplied`·`CellReleased`를 듣는다([`ObjectSpawner`](Source/Features/ObjectSpawner.h)). 둘 다 필요하면 둘 다 듣는다([`RegionWatcher`](Source/Features/RegionWatcher.h))
+- 알림 객체(`Event`)는 private으로 두고 구독 함수만 연다. 알림은 그 클래스만 보낼 수 있다. 기능도 자기 알림(여기서는 발견)을 같은 방식으로 연다
+- 칸 데이터가 필요한 기능은 로더의 `SubscribeCellApplied`·`SubscribeCellReleased`로 듣는다([`ObjectSpawner`](Source/Features/ObjectSpawner.h)). 둘 다 필요하면 둘 다 듣는다([`RegionWatcher`](Source/Features/RegionWatcher.h))
 
 ## 6. 설계 판단과 버린 안
 
@@ -180,6 +182,7 @@ DiscoveryLog::DiscoveryLog(CellTracker& tracker)
 | 순간 이동도 같은 차이 계산을 쓴다 | 겹치는 칸을 지우지 않는다. 가까운 순간 이동에서 9칸 대신 6칸만 요청(9절). "통째로 지우는 버그"가 구조상 생기지 않는다 | 순간 이동 때 전부 비우고 다시 불러온다 | 없음. 순간 이동 표시만 따로 붙인다 |
 | 적용은 `ApplyPendingResults(maxCount)`를 부를 때만 한다 | 어느 스레드에서, 한 프레임에 몇 개를 적용할지 쓰는 쪽이 정한다. 테스트가 적용 시점을 정할 수 있다 | 작업 스레드가 끝나는 대로 콜백으로 적용 | 쓰는 쪽이 매 프레임 불러야 한다 |
 | 칸 데이터는 구체 타입 `CellContent` 하나 | 템플릿 없이 읽힌다. 일반화는 "기능이 알림에 붙는 구조"로 이미 보인다 | `CellLoader<TData>` 템플릿 | 데이터 종류마다 로더를 두려면 바꿔야 한다 |
+| 알림 객체는 private, 바깥에는 구독 함수만 연다 | 바깥 코드가 가짜 알림을 보내 추적기·로더 상태와 다른 알림이 나가는 일을 구조로 막는다 | 알림 객체를 public 멤버로 두고 "알림은 주인만 보낸다"를 약속으로 둔다. 또는 `Event`가 주인 타입을 받아 그 타입만 `Notify`를 부르게 한다(템플릿이 복잡해진다) | 알림마다 구독 함수가 하나씩 는다 |
 | 구독은 핸들이 사라지면 풀린다 | 구독 해제를 잊어 생기는 문제를 구조로 막는다 | 구독 번호를 받아 직접 해제 | 핸들을 멤버로 들고 멤버 순서에 신경 써야 한다 |
 | 설정에 기본값을 두지 않는다 | 반경과 주기는 게임마다 다르다. 쓰는 쪽이 정하게 한다 | 그럴듯한 기본값 | 쓰는 쪽이 세 값을 모두 정해야 한다 |
 | 작업 스레드는 `std::thread`, 소멸자에서 직접 합류 | 합류 시점이 코드에 보인다. 소멸 경로가 하나다 | `std::jthread` | 합류를 잊으면 `std::terminate`. 소멸자 하나로 막는다 |
@@ -195,6 +198,7 @@ DiscoveryLog::DiscoveryLog(CellTracker& tracker)
 | 알림 도중 구독 해제 | 풀린 처리기는 같은 알림 안에서도 그 뒤로 불리지 않는다 | 표시만 하고 알림이 끝난 뒤 목록에서 뺀다 |
 | 알림 도중 새 구독 | 다음 알림부터 불린다 | 알림을 시작할 때의 개수만 돈다. 항목을 `unique_ptr`로 잡아 목록이 다시 잡혀도 처리기 주소는 그대로다 |
 | 알림 도중 같은 알림을 다시 보냄 | 허용하지 않는다 | assert |
+| 알림을 보내는 쪽 | 알림을 가진 클래스만 보낸다 | 알림 객체는 private, 바깥에는 구독 함수만 |
 | 호출 순서 | 구독한 순서 | 목록 순서 |
 | 핸들 복사·이동 | 이동만 된다. 구독 하나에 해제하는 쪽도 하나 | 복사 생성·대입 삭제 |
 | 스레드 | 한 스레드에서만 쓴다 | 잠금 없음 |

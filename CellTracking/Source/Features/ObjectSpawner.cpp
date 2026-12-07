@@ -7,8 +7,8 @@ namespace CellTracking
 
 ObjectSpawner::ObjectSpawner(CellLoader& loader)
     : _appliedSubscription(
-          loader.CellApplied.Subscribe([this](CellCoord cell, const CellContent& content) { Spawn(cell, content); }))
-    , _releasedSubscription(loader.CellReleased.Subscribe([this](CellCoord cell) { Despawn(cell); }))
+          loader.SubscribeCellApplied([this](CellCoord cell, const CellContent& content) { Spawn(cell, content); }))
+    , _releasedSubscription(loader.SubscribeCellReleased([this](CellCoord cell) { Despawn(cell); }))
 {
 }
 

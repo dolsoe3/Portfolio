@@ -1,20 +1,26 @@
 #include "Features/RegionWatcher.h"
 
+#include <utility>
+
 namespace CellTracking
 {
 
 RegionWatcher::RegionWatcher(CellTracker& tracker, CellLoader& loader)
     : _loader(loader)
-    , _centerSubscription(
-          tracker.CenterCellChanged.Subscribe([this](CellCoord center) { OnCenterCellChanged(center); }))
-    , _appliedSubscription(loader.CellApplied.Subscribe([this](CellCoord cell, const CellContent& content)
-                                                        { OnCellApplied(cell, content); }))
+    , _centerSubscription(tracker.SubscribeCenterCellChanged([this](CellCoord center) { OnCenterCellChanged(center); }))
+    , _appliedSubscription(loader.SubscribeCellApplied([this](CellCoord cell, const CellContent& content)
+                                                       { OnCellApplied(cell, content); }))
 {
 }
 
 const std::optional<std::string>& RegionWatcher::CurrentRegion() const
 {
     return _currentRegion;
+}
+
+Subscription RegionWatcher::SubscribeRegionEntered(std::function<void(const std::string&)> handler)
+{
+    return _regionEntered.Subscribe(std::move(handler));
 }
 
 void RegionWatcher::OnCenterCellChanged(CellCoord center)
@@ -49,7 +55,7 @@ void RegionWatcher::Judge(const std::string& regionName)
     }
 
     _currentRegion = regionName;
-    RegionEntered.Notify(regionName);
+    _regionEntered.Notify(regionName);
 }
 
 } // namespace CellTracking

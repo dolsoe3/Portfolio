@@ -10,8 +10,7 @@ namespace CellTracking
 CellLoader::CellLoader(CellTracker& tracker, ICellDataProvider& provider)
     : _provider(provider)
     , _results(std::make_shared<ResultQueue>())
-    , _cellSetSubscription(
-          tracker.CellSetChanged.Subscribe([this](const CellSetDiff& diff) { OnCellSetChanged(diff); }))
+    , _cellSetSubscription(tracker.SubscribeCellSetChanged([this](const CellSetDiff& diff) { OnCellSetChanged(diff); }))
 {
 }
 
@@ -43,7 +42,7 @@ int CellLoader::ApplyPendingResults(int maxCount)
         assert(isInserted);
         ++_stats.Applied;
         ++appliedCount;
-        CellApplied.Notify(applied->first, applied->second);
+        _cellApplied.Notify(applied->first, applied->second);
     }
 
     NotifyIfBecameReady(wasReady);
@@ -66,6 +65,21 @@ LoaderStats CellLoader::Stats() const
     return _stats;
 }
 
+Subscription CellLoader::SubscribeCellApplied(std::function<void(CellCoord, const CellContent&)> handler)
+{
+    return _cellApplied.Subscribe(std::move(handler));
+}
+
+Subscription CellLoader::SubscribeCellReleased(std::function<void(CellCoord)> handler)
+{
+    return _cellReleased.Subscribe(std::move(handler));
+}
+
+Subscription CellLoader::SubscribeBecameReady(std::function<void()> handler)
+{
+    return _becameReady.Subscribe(std::move(handler));
+}
+
 void CellLoader::OnCellSetChanged(const CellSetDiff& diff)
 {
     const bool wasReady = IsReady();
@@ -81,7 +95,7 @@ void CellLoader::OnCellSetChanged(const CellSetDiff& diff)
         if (_appliedContents.erase(cell) > 0)
         {
             ++_stats.Released;
-            CellReleased.Notify(cell);
+            _cellReleased.Notify(cell);
         }
     }
 
@@ -102,7 +116,7 @@ void CellLoader::NotifyIfBecameReady(bool wasReady)
 {
     if (!wasReady && IsReady())
     {
-        BecameReady.Notify();
+        _becameReady.Notify();
     }
 }
 

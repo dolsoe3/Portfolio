@@ -60,6 +60,16 @@ const std::unordered_set<CellCoord>& CellTracker::ActiveCells() const
     return _activeCells;
 }
 
+Subscription CellTracker::SubscribeCenterCellChanged(std::function<void(CellCoord)> handler)
+{
+    return _centerCellChanged.Subscribe(std::move(handler));
+}
+
+Subscription CellTracker::SubscribeCellSetChanged(std::function<void(const CellSetDiff&)> handler)
+{
+    return _cellSetChanged.Subscribe(std::move(handler));
+}
+
 void CellTracker::CheckPosition(WorldPosition position, bool isJump)
 {
     const CellCoord newCenter = _layout.ToCell(position);
@@ -97,10 +107,10 @@ void CellTracker::CheckPosition(WorldPosition position, bool isJump)
     _activeCells.insert(diff.Added.begin(), diff.Added.end());
 
     // 상태를 다 바꾼 뒤에 알린다. 받는 쪽이 ActiveCells()를 읽으면 바뀐 뒤의 집합을 본다.
-    CenterCellChanged.Notify(newCenter);
+    _centerCellChanged.Notify(newCenter);
     if (!diff.IsEmpty())
     {
-        CellSetChanged.Notify(diff);
+        _cellSetChanged.Notify(diff);
     }
 }
 

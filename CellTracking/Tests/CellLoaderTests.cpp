@@ -36,15 +36,15 @@ class LoaderRecorder
 {
 public:
     explicit LoaderRecorder(CellLoader& loader)
-        : _appliedSubscription(loader.CellApplied.Subscribe(
+        : _appliedSubscription(loader.SubscribeCellApplied(
               [this](CellCoord cell, const CellContent&)
               {
                   Events.push_back("적용 " + Describe(cell));
                   ++AppliedCounts[Describe(cell)];
               }))
         , _releasedSubscription(
-              loader.CellReleased.Subscribe([this](CellCoord cell) { Events.push_back("해제 " + Describe(cell)); }))
-        , _readySubscription(loader.BecameReady.Subscribe(
+              loader.SubscribeCellReleased([this](CellCoord cell) { Events.push_back("해제 " + Describe(cell)); }))
+        , _readySubscription(loader.SubscribeBecameReady(
               [this]
               {
                   Events.push_back("준비");

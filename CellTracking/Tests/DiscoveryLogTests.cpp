@@ -18,7 +18,7 @@ TEST_CASE("처음 들어간 칸만 발견으로 기록한다")
     DiscoveryLog log(tracker);
     std::vector<CellCoord> discovered;
     const Subscription subscription =
-        log.CellDiscovered.Subscribe([&discovered](CellCoord cell) { discovered.push_back(cell); });
+        log.SubscribeCellDiscovered([&discovered](CellCoord cell) { discovered.push_back(cell); });
 
     tracker.Update(CenterOf({5, 5}), 0ms);
     tracker.Update(CenterOf({6, 5}), 100ms);

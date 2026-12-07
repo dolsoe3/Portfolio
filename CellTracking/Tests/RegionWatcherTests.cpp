@@ -24,7 +24,7 @@ struct RecordedWatcher
     explicit RecordedWatcher(StreamingWorld& world)
         : Watcher(world.Tracker, world.Loader)
         , EnteredSubscription(
-              Watcher.RegionEntered.Subscribe([this](const std::string& name) { Entered.push_back(name); }))
+              Watcher.SubscribeRegionEntered([this](const std::string& name) { Entered.push_back(name); }))
     {
     }
 

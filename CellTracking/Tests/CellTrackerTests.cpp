@@ -28,13 +28,13 @@ class TrackerRecorder
 {
 public:
     explicit TrackerRecorder(CellTracker& tracker)
-        : _centerSubscription(tracker.CenterCellChanged.Subscribe(
+        : _centerSubscription(tracker.SubscribeCenterCellChanged(
               [this](CellCoord center)
               {
                   Order.push_back("중심");
                   Centers.push_back(center);
               }))
-        , _cellSetSubscription(tracker.CellSetChanged.Subscribe(
+        , _cellSetSubscription(tracker.SubscribeCellSetChanged(
               [this](const CellSetDiff& diff)
               {
                   Order.push_back("집합");
@@ -208,7 +208,7 @@ TEST_CASE("알림을 받을 때는 활성 칸 집합이 이미 바뀌어 있다"
     CellTracker tracker = MakeTracker();
     std::size_t activeCountSeen = 0;
     const Subscription subscription =
-        tracker.CellSetChanged.Subscribe([&](const CellSetDiff&) { activeCountSeen = tracker.ActiveCells().size(); });
+        tracker.SubscribeCellSetChanged([&](const CellSetDiff&) { activeCountSeen = tracker.ActiveCells().size(); });
 
     tracker.Update(CenterOf({5, 5}), 0ms);
 

@@ -40,7 +40,7 @@
 - bool은 질문으로 읽히게 쓴다: `isFirstVisit`, `IsReady()`. 언리얼의 `b` 접두사는 쓰지 않는다
 - 줄임말은 널리 쓰는 것만 쓰고 한 낱말처럼 쓴다: `Id`, `Ui`(`ID`, `UI` 대신)
 - 단위가 있는 값은 이름이나 타입에 단위를 넣는다: `timeoutSeconds`, `std::chrono::milliseconds`
-- 이벤트(알림)는 일어난 일을 과거형으로: `CenterCellChanged`, `CellSetChanged`
+- 이벤트(알림)는 일어난 일을 과거형으로 짓는다. 알림 객체는 private 멤버(`_centerCellChanged`)이고, 구독 함수는 `Subscribe` + 알림 이름이다: `SubscribeCenterCellChanged()`
 
 ## 3. 서식
 
@@ -64,7 +64,7 @@ void RegionWatcher::Judge(const std::string& regionName)
     }
 
     _currentRegion = regionName;
-    RegionEntered.Notify(regionName);
+    _regionEntered.Notify(regionName);
 }
 ```
 
@@ -99,7 +99,7 @@ Portfolio/
   - 예외는 쓰지 않는다. 게임 코드에서 흔한 선택이고, 실패 경로가 시그니처에 보이게 하려고
 - **결과를 버리면 안 되는 함수**에는 `[[nodiscard]]`
 - **`auto`:** 타입이 오른쪽에 이미 보일 때(`make_unique`, 캐스트), 반복자, 람다에만
-- **알림:** 구독하면 구독 핸들을 돌려준다. 핸들이 사라지면 구독도 풀린다. 구독 해제를 잊어 생기는 문제를 구조로 막는다. 발행자가 먼저 사라져도 핸들은 안전하고, 알림 도중 구독을 풀어도 안전하다(자세한 규칙은 각 프로젝트 README)
+- **알림:** 알림 객체는 private으로 두고 구독 함수만 공개한다. 알림은 그 클래스만 보낼 수 있다. 구독하면 구독 핸들을 돌려준다. 핸들이 사라지면 구독도 풀린다. 구독 해제를 잊어 생기는 문제를 구조로 막는다. 발행자가 먼저 사라져도 핸들은 안전하고, 알림 도중 구독을 풀어도 안전하다(자세한 규칙은 각 프로젝트 README)
 - **스레드:** 핵심 로직은 스레드를 만들지 않는다. 다른 스레드의 결과는 대기열로 받고, 대기열을 비우는 함수를 누가 부르는지가 스레드 경계다
 - **시간:** 핵심 로직은 시계를 직접 읽지 않는다. 현재 시각이나 경과 시간을 인자로 받는다
 - **전역 상태:** 바꿀 수 있는 전역 변수와 싱글턴을 쓰지 않는다

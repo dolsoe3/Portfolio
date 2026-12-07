@@ -8,6 +8,7 @@
 #include "Tracking/CellSetDiff.h"
 #include "Tracking/CellTracker.h"
 
+#include <functional>
 #include <memory>
 #include <unordered_map>
 
@@ -51,18 +52,24 @@ public:
 
     [[nodiscard]] LoaderStats Stats() const;
 
-    // 칸 데이터가 적용되었다.
-    Event<CellCoord, const CellContent&> CellApplied;
+    // 칸 데이터가 적용되면 처리기를 부른다.
+    [[nodiscard]] Subscription SubscribeCellApplied(std::function<void(CellCoord, const CellContent&)> handler);
 
-    // 적용되었던 칸이 해제되었다. 적용 전에 필요 없어진 칸은 알리지 않는다.
-    Event<CellCoord> CellReleased;
+    // 적용되었던 칸이 해제되면 처리기를 부른다. 적용 전에 필요 없어진 칸은 알리지 않는다.
+    [[nodiscard]] Subscription SubscribeCellReleased(std::function<void(CellCoord)> handler);
 
-    // 준비되지 않은 상태에서 준비된 상태로 바뀌었다. 순간 이동 뒤 "새 칸이 다 올 때까지 기다리기"에 쓴다.
-    Event<> BecameReady;
+    // 준비되지 않은 상태에서 준비된 상태로 바뀌면 처리기를 부른다.
+    // 순간 이동 뒤 "새 칸이 다 올 때까지 기다리기"에 쓴다.
+    [[nodiscard]] Subscription SubscribeBecameReady(std::function<void()> handler);
 
 private:
     void OnCellSetChanged(const CellSetDiff& diff);
     void NotifyIfBecameReady(bool wasReady);
+
+    // 알림은 이 클래스만 보낸다. 바깥에는 구독 함수만 연다.
+    Event<CellCoord, const CellContent&> _cellApplied;
+    Event<CellCoord> _cellReleased;
+    Event<> _becameReady;
 
     ICellDataProvider& _provider;
     std::shared_ptr<ResultQueue> _results;

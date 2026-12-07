@@ -7,6 +7,7 @@
 #include "Tracking/TrackerConfig.h"
 
 #include <chrono>
+#include <functional>
 #include <optional>
 #include <unordered_set>
 
@@ -34,15 +35,19 @@ public:
 
     [[nodiscard]] const std::unordered_set<CellCoord>& ActiveCells() const;
 
-    // 중심 칸이 바뀌었다. 인자는 새 중심 칸이다.
-    Event<CellCoord> CenterCellChanged;
+    // 중심 칸이 바뀌면 처리기를 부른다. 인자는 새 중심 칸이다.
+    [[nodiscard]] Subscription SubscribeCenterCellChanged(std::function<void(CellCoord)> handler);
 
-    // 활성 칸 집합이 바뀌었다. 바뀐 것이 없으면 보내지 않는다.
-    // 중심 칸 변경을 먼저 알리고 그다음에 보낸다.
-    Event<const CellSetDiff&> CellSetChanged;
+    // 활성 칸 집합이 바뀌면 처리기를 부른다. 바뀐 것이 없으면 부르지 않는다.
+    // 중심 칸 변경을 먼저 알리고 그다음에 알린다.
+    [[nodiscard]] Subscription SubscribeCellSetChanged(std::function<void(const CellSetDiff&)> handler);
 
 private:
     void CheckPosition(WorldPosition position, bool isJump);
+
+    // 알림은 이 클래스만 보낸다. 바깥에는 구독 함수만 연다.
+    Event<CellCoord> _centerCellChanged;
+    Event<const CellSetDiff&> _cellSetChanged;
 
     GridLayout _layout;
     TrackerConfig _config;

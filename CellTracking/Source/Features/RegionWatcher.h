@@ -6,6 +6,7 @@
 #include "Loading/CellLoader.h"
 #include "Tracking/CellTracker.h"
 
+#include <functional>
 #include <optional>
 #include <string>
 
@@ -26,13 +27,15 @@ public:
     // 아직 판정한 적이 없으면 비어 있다.
     [[nodiscard]] const std::optional<std::string>& CurrentRegion() const;
 
-    // 다른 지역에 들어섰다. 인자는 새 지역 이름이다.
-    Event<const std::string&> RegionEntered;
+    // 다른 지역에 들어서면 처리기를 부른다. 인자는 새 지역 이름이다.
+    [[nodiscard]] Subscription SubscribeRegionEntered(std::function<void(const std::string&)> handler);
 
 private:
     void OnCenterCellChanged(CellCoord center);
     void OnCellApplied(CellCoord cell, const CellContent& content);
     void Judge(const std::string& regionName);
+
+    Event<const std::string&> _regionEntered;
 
     const CellLoader& _loader;
     std::optional<std::string> _currentRegion;

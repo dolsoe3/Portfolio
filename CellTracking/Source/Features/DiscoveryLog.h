@@ -5,6 +5,7 @@
 #include "Tracking/CellTracker.h"
 
 #include <cstddef>
+#include <functional>
 #include <unordered_set>
 
 namespace CellTracking
@@ -19,11 +20,13 @@ public:
     [[nodiscard]] bool IsDiscovered(CellCoord cell) const;
     [[nodiscard]] std::size_t DiscoveredCount() const;
 
-    // 처음 들어간 칸이다.
-    Event<CellCoord> CellDiscovered;
+    // 처음 들어간 칸이면 처리기를 부른다.
+    [[nodiscard]] Subscription SubscribeCellDiscovered(std::function<void(CellCoord)> handler);
 
 private:
     void OnCenterCellChanged(CellCoord center);
+
+    Event<CellCoord> _cellDiscovered;
 
     std::unordered_set<CellCoord> _discoveredCells;
 
