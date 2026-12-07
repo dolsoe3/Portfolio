@@ -20,9 +20,9 @@ bool IsBeforeInRowOrder(CellCoord a, CellCoord b)
 
 CellTracker::CellTracker(GridLayout layout, TrackerConfig config)
     : _layout(std::move(layout))
-    , _config(config)
+    , _config(CorrectedConfig(config))
+    , _hasUnreportedConfigCorrection(!Validate(config).empty())
 {
-    assert(Validate(_config).empty());
 }
 
 void CellTracker::Update(WorldPosition position, std::chrono::milliseconds elapsed)
@@ -34,6 +34,7 @@ void CellTracker::Update(WorldPosition position, std::chrono::milliseconds elaps
         IgnoreCallInsideHandler(false);
         return;
     }
+    ReportConfigCorrectionOnce();
 
     // 첫 확인은 주기를 기다리지 않는다. 시작하자마자 주변 칸이 필요하다.
     // 무시한 호출이 있었으면 그 확인이 한 프레임 늦은 것이므로 역시 기다리지 않는다.
@@ -61,6 +62,7 @@ void CellTracker::Teleport(WorldPosition position)
         IgnoreCallInsideHandler(true);
         return;
     }
+    ReportConfigCorrectionOnce();
 
     _sinceLastCheck = std::chrono::milliseconds::zero();
     _hasIgnoredCall = false;
@@ -144,6 +146,17 @@ void CellTracker::IgnoreCallInsideHandler(bool isJump)
     _hasIgnoredCall = true;
     _hasIgnoredJump = _hasIgnoredJump || isJump;
     _warning.Notify(TrackerWarning::CallInsideHandlerIgnored);
+}
+
+void CellTracker::ReportConfigCorrectionOnce()
+{
+    if (!_hasUnreportedConfigCorrection)
+    {
+        return;
+    }
+
+    _hasUnreportedConfigCorrection = false;
+    _warning.Notify(TrackerWarning::InvalidConfigCorrected);
 }
 
 } // namespace CellTracking

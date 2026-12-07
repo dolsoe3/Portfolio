@@ -1,5 +1,7 @@
 #include "Tracking/TrackerConfig.h"
 
+#include <algorithm>
+
 namespace CellTracking
 {
 
@@ -21,6 +23,15 @@ std::vector<TrackerConfigError> Validate(const TrackerConfig& config)
     }
 
     return errors;
+}
+
+TrackerConfig CorrectedConfig(const TrackerConfig& config)
+{
+    TrackerConfig corrected = config;
+    corrected.LoadRadius = std::max(corrected.LoadRadius, 0);
+    corrected.RetainRadius = std::max(corrected.RetainRadius, corrected.LoadRadius);
+    corrected.CheckInterval = std::max(corrected.CheckInterval, std::chrono::milliseconds::zero());
+    return corrected;
 }
 
 } // namespace CellTracking

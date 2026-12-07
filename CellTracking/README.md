@@ -120,7 +120,7 @@ flowchart LR
 | Core | [`CellCoord`, `WorldPosition`](Source/Core/CellCoord.h) | 칸 좌표와 월드 위치, 칸 사이 거리, 해시 |
 | Core | [`GridLayout`](Source/Core/GridLayout.h) | 위치 → 칸, 반경 안 칸 목록(월드 밖 제외) |
 | Core | [`Event`, `Subscription`](Source/Core/Event.h) | 알림과 구독 핸들([7. 알림 수명 규칙](#7-알림-수명-규칙)) |
-| Tracking | [`TrackerConfig`](Source/Tracking/TrackerConfig.h) | 두 반경과 확인 주기. 기본값 없음. `Validate()`가 잘못을 모두 돌려준다 |
+| Tracking | [`TrackerConfig`](Source/Tracking/TrackerConfig.h) | 두 반경과 확인 주기. 기본값 없음. `Validate()`가 잘못을 모두 돌려주고, `CorrectedConfig()`가 상태가 깨지지 않는 값으로 바로잡는다 |
 | Tracking | [`CellSetDiff`](Source/Tracking/CellSetDiff.h) | 추가된 칸, 제거된 칸, 순간 이동 여부 |
 | Tracking | [`CellTracker`](Source/Tracking/CellTracker.h) | 주기마다 위치를 확인해 중심 칸과 활성 칸을 갱신하고 알린다 |
 | Loading | [`CellContent`](Source/Loading/CellContent.h) | 칸 하나의 데이터: 지역 이름, 배치 오브젝트 |

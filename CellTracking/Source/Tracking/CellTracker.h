@@ -14,11 +14,14 @@
 namespace CellTracking
 {
 
-// 추적기가 무시하고 넘어간 잘못된 호출.
+// 추적기가 무시하거나 바로잡고 넘어간 잘못.
 enum class TrackerWarning
 {
     // 이 추적기의 알림 처리기 안에서 Update나 Teleport를 불렀다.
     CallInsideHandlerIgnored,
+
+    // 잘못된 설정을 받아 CorrectedConfig()로 바로잡아 쓰고 있다. 첫 Update 또는 Teleport 때 한 번 알린다.
+    InvalidConfigCorrected,
 };
 
 // 추적 대상의 위치를 주기적으로 확인해 중심 칸과 활성 칸 집합을 갱신하고, 바뀌면 알린다.
@@ -28,7 +31,9 @@ enum class TrackerWarning
 class CellTracker
 {
 public:
-    // 설정이 잘못되면 assert로 멈춘다. 설정은 만들기 전에 Validate()로 확인한다.
+    // 설정은 만들기 전에 Validate()로 확인한다.
+    // 확인하지 않고 잘못된 설정을 넘기면 멈추지 않고 CorrectedConfig()로 바로잡아 쓴다.
+    // 그 사실은 첫 Update 또는 Teleport 때 InvalidConfigCorrected 경고로 알린다. 만드는 중에는 아직 구독한 쪽이 없다.
     CellTracker(GridLayout layout, TrackerConfig config);
 
     // 구독 핸들이 이 객체의 알림을 가리키므로 복사·이동하지 않는다.
@@ -72,6 +77,7 @@ public:
 private:
     void CheckPosition(WorldPosition position, bool isJump);
     void IgnoreCallInsideHandler(bool isJump);
+    void ReportConfigCorrectionOnce();
 
     // 알림은 이 클래스만 보낸다. 바깥에는 구독 함수만 연다.
     Event<CellCoord> _centerCellChanged;
@@ -92,6 +98,9 @@ private:
 
     // 무시한 호출 가운데 순간 이동이 있었는가. 다음 확인에 순간 이동 표시를 붙인다.
     bool _hasIgnoredJump = false;
+
+    // 잘못된 설정을 바로잡았는데 아직 알리지 않았는가.
+    bool _hasUnreportedConfigCorrection = false;
 };
 
 } // namespace CellTracking

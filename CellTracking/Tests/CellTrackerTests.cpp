@@ -286,6 +286,24 @@ TEST_CASE("무시한 순간 이동은 다음 Update에서 주기를 기다리지
     REQUIRE(recorder.Diffs[0].IsJump);
 }
 
+TEST_CASE("잘못된 설정은 바로잡아 쓰고 첫 Update 때 경고를 한 번 알린다")
+{
+    // 유지 반경(0)이 불러오는 반경(1)보다 작다. 그대로 쓰면 옆 칸으로 갈 때 필요한 칸까지 해제한다.
+    CellTracker tracker(TestWorld::MakeLayout(), TrackerConfig{1, 0, TestWorld::CheckInterval});
+    std::vector<TrackerWarning> warnings;
+    const Subscription warningSubscription =
+        tracker.SubscribeWarning([&](TrackerWarning warning) { warnings.push_back(warning); });
+
+    tracker.Update(CenterOf({5, 5}), 0ms);
+    tracker.Update(CenterOf({6, 5}), 100ms);
+    tracker.Update(CenterOf({7, 5}), 100ms);
+
+    REQUIRE(warnings == std::vector<TrackerWarning>{TrackerWarning::InvalidConfigCorrected});
+    // 유지 반경을 1로 바로잡아 활성 칸은 늘 중심 주변 9칸이다.
+    REQUIRE(tracker.ActiveCells().size() == 9);
+    REQUIRE(tracker.ActiveCells().contains({6, 5}));
+}
+
 TEST_CASE("같은 칸으로 순간 이동하면 알리지 않는다")
 {
     CellTracker tracker = MakeTracker();

@@ -46,4 +46,27 @@ TEST_CASE("잘못이 여럿이면 모두 알려 준다")
     const std::vector<TrackerConfigError> errors = Validate(TrackerConfig{-1, -2, 0ms});
 
     REQUIRE(errors.size() == 3);
+    REQUIRE(HasError(errors, TrackerConfigError::NegativeLoadRadius));
+    REQUIRE(HasError(errors, TrackerConfigError::RetainSmallerThanLoad));
+    REQUIRE(HasError(errors, TrackerConfigError::NonPositiveCheckInterval));
+}
+
+TEST_CASE("올바른 설정은 바로잡아도 그대로다")
+{
+    const TrackerConfig corrected = CorrectedConfig(TrackerConfig{1, 2, 100ms});
+
+    REQUIRE(corrected.LoadRadius == 1);
+    REQUIRE(corrected.RetainRadius == 2);
+    REQUIRE(corrected.CheckInterval == 100ms);
+}
+
+TEST_CASE("잘못된 설정은 상태가 깨지지 않는 값으로 바로잡는다")
+{
+    const TrackerConfig smallRetain = CorrectedConfig(TrackerConfig{2, 1, 100ms});
+    const TrackerConfig allWrong = CorrectedConfig(TrackerConfig{-1, -2, -5ms});
+
+    REQUIRE(smallRetain.RetainRadius == 2);
+    REQUIRE(allWrong.LoadRadius == 0);
+    REQUIRE(allWrong.RetainRadius == 0);
+    REQUIRE(allWrong.CheckInterval == 0ms);
 }
