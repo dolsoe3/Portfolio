@@ -24,18 +24,20 @@
 
 | 대상 | 표기 | 예 |
 |---|---|---|
-| 타입(클래스·구조체·열거형·별칭·concept) | PascalCase | `CellCoord`, `LoadStrategy` |
-| 함수(멤버·자유 함수) | PascalCase, 동사로 시작 | `UpdateCenter()`, `ComputeRequiredCells()` |
-| 지역 변수·매개변수 | camelCase | `newCenter`, `cellSize` |
-| private 멤버 변수 | `_camelCase` | `_loadedCells` |
+| 타입(클래스·구조체·열거형·별칭·concept) | PascalCase | `CellCoord`, `CellSetDiff` |
+| 함수(멤버·자유 함수) | PascalCase. 일을 하는 함수는 동사로 시작 | `ApplyPendingResults()`, `Teleport()` |
+| 값을 돌려주기만 하는 조회 함수 | PascalCase, 돌려주는 것의 이름 | `CenterCell()`, `ActiveCells()` |
+| 지역 변수·매개변수 | camelCase | `newCenter`, `appliedCount` |
+| private 멤버 변수 | `_camelCase` | `_activeCells` |
 | public 데이터 멤버(단순 구조체) | PascalCase | `CellCoord::X` |
-| 상수(`constexpr`·`static const`) | PascalCase | `DefaultRetainRadius` |
-| 열거형 값 | PascalCase, `enum class`만 | `LoadState::Pending` |
-| 네임스페이스 | PascalCase, 프로젝트마다 하나 | (상세 설계에서 정함) |
-| 파일 | 대표 타입 이름과 같게 | `CellCoord.h`, `CellCoord.cpp` |
-| 템플릿 매개변수 | `T` 또는 `TPascalCase` | `TSubscriber` |
+| 상수(`constexpr`·`static const`) | PascalCase | `AllResults` |
+| 열거형 값 | PascalCase, `enum class`만 | `TrackerConfigError::RetainSmallerThanLoad` |
+| 네임스페이스 | PascalCase, 프로젝트마다 하나 | `CellTracking` |
+| 파일 | 대표 타입 이름과 같게 | `CellTracker.h`, `CellTracker.cpp` |
+| 템플릿 매개변수 | `T` 또는 `TPascalCase` | `TArgs` |
 
-- bool은 질문으로 읽히게 쓴다: `isLoaded`, `HasPendingResult()`. 언리얼의 `b` 접두사는 쓰지 않는다
+- 조회 함수는 상태를 바꾸지 않고 값만 돌려준다. `Get` 접두사는 붙이지 않는다. 호출하는 줄이 `tracker.CenterCell()`처럼 읽히게 하려고
+- bool은 질문으로 읽히게 쓴다: `isFirstVisit`, `IsReady()`. 언리얼의 `b` 접두사는 쓰지 않는다
 - 줄임말은 널리 쓰는 것만 쓰고 한 낱말처럼 쓴다: `Id`, `Ui`(`ID`, `UI` 대신)
 - 단위가 있는 값은 이름이나 타입에 단위를 넣는다: `timeoutSeconds`, `std::chrono::milliseconds`
 - 이벤트(알림)는 일어난 일을 과거형으로: `CenterCellChanged`, `CellSetChanged`
@@ -54,16 +56,15 @@
 - 파일은 UTF-8(BOM 없음), 줄바꿈은 LF
 
 ```cpp
-void Grid::UpdateCenter(CellCoord newCenter)
+void RegionWatcher::Judge(const std::string& regionName)
 {
-    if (newCenter == _center)
+    if (_currentRegion == regionName)
     {
         return;
     }
 
-    const CellCoord oldCenter = _center;
-    _center = newCenter;
-    CenterCellChanged.Notify(oldCenter, newCenter);
+    _currentRegion = regionName;
+    RegionEntered.Notify(regionName);
 }
 ```
 
@@ -94,7 +95,7 @@ Portfolio/
 - **소유권:** 소유는 `std::unique_ptr`, 공유가 꼭 필요할 때만 `std::shared_ptr`. 소유하지 않는 참조는 참조나 맨 포인터. `new`·`delete`를 직접 쓰지 않는다
 - **오류 처리**
   - 호출 규칙 위반(프로그래머 실수)은 `assert`
-  - 데이터나 입력이 틀릴 수 있는 곳은 결과 타입으로 돌려준다(`std::optional`, 또는 오류 목록을 담은 결과 구조체)
+  - 데이터나 입력이 틀릴 수 있는 곳은 결과 타입으로 돌려준다(`std::optional`, 또는 오류 목록)
   - 예외는 쓰지 않는다. 게임 코드에서 흔한 선택이고, 실패 경로가 시그니처에 보이게 하려고
 - **결과를 버리면 안 되는 함수**에는 `[[nodiscard]]`
 - **`auto`:** 타입이 오른쪽에 이미 보일 때(`make_unique`, 캐스트), 반복자, 람다에만
@@ -113,17 +114,16 @@ Portfolio/
 - 제출하는 코드에 `TODO`를 남기지 않는다. 한계와 다음 단계는 README에 적는다
 
 ```cpp
-// 유지 범위를 불러오는 범위보다 넓게 둔다.
-// 경계에서 왔다 갔다 할 때 같은 칸을 불러오고 지우기를 반복하지 않게 하려고.
-const bool shouldUnload = Distance(cell, _center) > _config.RetainRadius;
+// 남은 시간을 넘기지 않고 0으로 돌린다. 한 번 늦어졌다고 몰아서 여러 번 확인할 이유가 없다.
+_sinceLastCheck = std::chrono::milliseconds::zero();
 ```
 
 ## 7. 테스트
 
 - Catch2 v3을 쓴다
-- 테스트 대상 파일 하나에 테스트 파일 하나: `Source/Grid.cpp` ↔ `Tests/GridTests.cpp`
+- 테스트 대상 파일 하나에 테스트 파일 하나: `Source/Tracking/CellTracker.cpp` ↔ `Tests/CellTrackerTests.cpp`
 - 테스트 이름은 보장하는 동작을 한국어 문장으로 쓴다
-  - 예: `TEST_CASE("경계를 왕복해도 칸은 한 번만 불러온다")`
+  - 예: `TEST_CASE("경계를 왕복해도 칸은 한 번만 추가된다")`
 - 한 테스트는 한 가지를 보장한다. 준비 → 실행 → 확인 순서로 쓰고, 단계 사이에 빈 줄
 - 시간과 스레드는 테스트가 직접 진행시킨다. `sleep`을 쓰지 않는다
 
