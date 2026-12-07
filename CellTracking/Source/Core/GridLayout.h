@@ -13,6 +13,11 @@ class GridLayout
 {
 public:
     // origin은 격자에서 X·Y가 가장 작은 모서리의 월드 위치다.
+    //
+    // 가정: 칸 수는 1 이상, 칸 크기는 0보다 크다(assert).
+    // 어기면: 위치를 칸으로 바꿀 때 0으로 나누거나 칸 번호 범위가 뒤집혀 정의되지 않은 동작이 된다.
+    //         바로잡을 안전한 값이 없어 추적기 설정과 달리 멈춘다. Release에서는 assert가 빠져 그대로 지나간다.
+    // 필요해지면: 추적기 설정처럼 Validate()를 두고, 월드 데이터를 읽는 곳에서 검사해 알린다.
     GridLayout(WorldPosition origin, int columnCount, int rowCount, float cellSize);
 
     // 월드 밖 위치는 가장 가까운 가장자리 칸으로 붙인다.
