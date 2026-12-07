@@ -26,9 +26,14 @@ std::size_t ObjectSpawner::CountIn(CellCoord cell) const
 void ObjectSpawner::Spawn(CellCoord cell, const CellContent& content)
 {
     // 로더는 같은 칸을 해제 없이 두 번 적용하지 않는다.
-    assert(!_liveObjects.contains(cell));
+    // 어기면 Debug에서는 멈추고, Release에서는 먼저 만든 것을 그대로 둔다.
+    const bool isInserted = _liveObjects.emplace(cell, content.Objects).second;
+    assert(isInserted);
+    if (!isInserted)
+    {
+        return;
+    }
 
-    _liveObjects.emplace(cell, content.Objects);
     _liveObjectCount += content.Objects.size();
 }
 
