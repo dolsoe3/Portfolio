@@ -86,7 +86,8 @@ private:
 // 처리기 안에서 할 수 있는 것과 없는 것:
 // - 구독을 풀 수 있다. 풀린 처리기는 같은 알림 안에서도 그 뒤로 불리지 않는다
 // - 새로 구독할 수 있다. 새 처리기는 다음 알림부터 불린다
-// - 같은 알림을 다시 보낼 수 없다(assert). 계속하면 도는 중인 구독 목록이 깨진다
+// - 같은 알림을 다시 보내지 않는다. Debug에서는 assert로 멈춘다. Release에서는 구독 목록이 깨지지 않게 하지만,
+//   안쪽 알림이 남은 처리기에 바깥 알림보다 먼저 닿아 받는 순서가 어긋난다
 //
 // 가정: 한 스레드에서만 쓴다. 잠금이 없다.
 // 어기면: 구독 목록을 두 스레드가 동시에 고쳐 데이터 경쟁이 생긴다. 막는 장치는 없다.
@@ -154,9 +155,9 @@ private:
                 return;
             }
 
-            if (_isNotifying)
+            if (_notifyDepth > 0)
             {
-                // 알림 도중에 목록에서 빼면 도는 순서가 흐트러진다. 표시만 하고 알림이 끝난 뒤 뺀다.
+                // 알림 도중에 목록에서 빼면 도는 순서가 흐트러진다. 표시만 하고 가장 바깥 알림이 끝난 뒤 뺀다.
                 (*found)->IsRemoved = true;
                 _hasRemovedEntry = true;
             }
@@ -168,8 +169,10 @@ private:
 
         void Notify(TArgs... args)
         {
-            assert(!_isNotifying && "알림 도중 같은 알림을 다시 보낼 수 없다");
-            _isNotifying = true;
+            assert(_notifyDepth == 0 && "알림 도중 같은 알림을 다시 보낼 수 없다");
+            // Release에서는 다시 보낸 알림도 돈다. 그래서 알림 중인지를 참·거짓이 아니라 깊이로 센다.
+            // 안쪽 알림이 끝났다고 알림 중이 아니게 되면, 바깥 알림이 도는 중에 목록에서 항목이 바로 빠진다.
+            ++_notifyDepth;
 
             // 알림 도중 새로 구독한 처리기는 이번에 부르지 않는다. 시작할 때의 개수만 돈다.
             const std::size_t entryCount = _entries.size();
@@ -184,8 +187,8 @@ private:
                 }
             }
 
-            _isNotifying = false;
-            if (_hasRemovedEntry)
+            --_notifyDepth;
+            if (_notifyDepth == 0 && _hasRemovedEntry)
             {
                 std::erase_if(_entries, [](const auto& entry) { return entry->IsRemoved; });
                 _hasRemovedEntry = false;
@@ -208,7 +211,7 @@ private:
 
         std::vector<std::unique_ptr<Entry>> _entries;
         std::uint64_t _nextHandlerId = 1;
-        bool _isNotifying = false;
+        int _notifyDepth = 0;
         bool _hasRemovedEntry = false;
     };
 

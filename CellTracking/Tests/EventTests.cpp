@@ -165,4 +165,85 @@ TEST_CASE("빈 처리기는 구독하지 않는다")
     REQUIRE_NOTHROW(event.Notify());
     REQUIRE(callCount == 1);
 }
+
+// Debug에서는 Notify의 assert로 멈추는 경로라 Release에서만 확인한다.
+TEST_CASE("알림 안에서 같은 알림을 다시 보내도 구독 목록은 깨지지 않는다")
+{
+    Event<> event;
+    std::vector<std::string> calls;
+    bool hasNested = false;
+    bool isInner = false;
+    bool hasSubscribedE = false;
+    bool shouldResetAInOuter = false;
+    bool shouldResetDInInner = false;
+    Subscription subscriptionA;
+    Subscription subscriptionD;
+    Subscription subscriptionE;
+
+    // A는 처음 불릴 때 같은 알림을 다시 보낸다.
+    subscriptionA = event.Subscribe(
+        [&]
+        {
+            calls.push_back("A");
+            if (!hasNested)
+            {
+                hasNested = true;
+                isInner = true;
+                event.Notify();
+                isInner = false;
+            }
+        });
+    // B는 바깥 알림에서 한 번만 새 처리기 E를 구독한다. E는 다음 알림부터 불려야 한다.
+    const Subscription subscriptionB = event.Subscribe(
+        [&]
+        {
+            calls.push_back("B");
+            if (!isInner && !hasSubscribedE)
+            {
+                hasSubscribedE = true;
+                if (shouldResetAInOuter)
+                {
+                    subscriptionA.Reset();
+                }
+                subscriptionE = event.Subscribe([&] { calls.push_back("E"); });
+            }
+        });
+    const Subscription subscriptionC = event.Subscribe(
+        [&]
+        {
+            calls.push_back("C");
+            if (isInner && shouldResetDInInner)
+            {
+                subscriptionD.Reset();
+            }
+        });
+    subscriptionD = event.Subscribe([&] { calls.push_back("D"); });
+
+    SECTION("안쪽 알림이 끝난 뒤 바깥 알림에서 푼 구독")
+    {
+        // 안쪽 알림이 끝났다고 알림 중이 아니게 되면, 푼 A가 목록에서 바로 빠져
+        // 바깥 알림이 C를 건너뛰고 새로 구독한 E를 이번 알림에서 부른다.
+        shouldResetAInOuter = true;
+
+        event.Notify();
+        REQUIRE(calls == std::vector<std::string>{"A", "A", "B", "C", "D", "B", "C", "D"});
+
+        calls.clear();
+        event.Notify();
+        REQUIRE(calls == std::vector<std::string>{"B", "C", "D", "E"});
+    }
+
+    SECTION("안쪽 알림에서 푼 구독")
+    {
+        // 안쪽 알림이 끝날 때 푼 D를 목록에서 빼면, 바깥 알림이 D 자리에서 새로 구독한 E를 부른다.
+        shouldResetDInInner = true;
+
+        event.Notify();
+        REQUIRE(calls == std::vector<std::string>{"A", "A", "B", "C", "B", "C"});
+
+        calls.clear();
+        event.Notify();
+        REQUIRE(calls == std::vector<std::string>{"A", "B", "C", "E"});
+    }
+}
 #endif
