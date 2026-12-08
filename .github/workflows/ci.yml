@@ -23,7 +23,7 @@ jobs:
             os: ubuntu-latest
             cmake-args: -DCMAKE_CXX_COMPILER=clang++
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Configure
         run: cmake -S . -B Build -DCMAKE_BUILD_TYPE=Release ${{ matrix.cmake-args }}
@@ -38,7 +38,7 @@ jobs:
     name: Linux Clang ThreadSanitizer
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Ubuntu 24.04 러너는 주소 무작위화 비트가 커서 ThreadSanitizer가 시작하지 못할 때가 있다.
       - name: Lower mmap randomization for ThreadSanitizer
@@ -60,7 +60,7 @@ jobs:
     name: Linux Clang AddressSanitizer
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # ThreadSanitizer와 같은 이유로 주소 무작위화 비트를 낮춘다.
       - name: Lower mmap randomization for AddressSanitizer
@@ -81,7 +81,7 @@ jobs:
     name: clang-format
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # 로컬과 같은 버전을 쓴다. 버전이 다르면 같은 설정에서도 서식 결과가 달라질 수 있다.
       - name: Install clang-format
