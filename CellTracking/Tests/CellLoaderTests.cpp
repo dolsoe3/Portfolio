@@ -9,6 +9,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <functional>
 #include <map>
@@ -197,6 +198,76 @@ TEST_CASE("순간 이동 뒤 새 칸이 모두 적용되면 준비 완료를 한
 
     setup.Loader.ApplyPendingResults(AllResults);
     REQUIRE(setup.Recorder.ReadyCount == 2);
+}
+
+TEST_CASE("준비 완료 처리기 안에서 추적기를 움직이면 그 변경은 준비 완료 알림이 끝난 뒤에 처리한다")
+{
+    StreamingWorld world;
+    world.Tracker.Update(CenterOf({1, 5}), 0ms);
+    world.JobRunner.RunAll();
+    // 처음 준비 완료를 받으면 오른쪽으로 한 칸 갔다가 바로 왼쪽 끝 칸으로 간다.
+    // 둘째 이동은 첫 이동이 요청한 x = 3 칸 셋을 기다리는 중에 지우고, 새로 더하는 칸이 없다.
+    // 그래서 처리기 안에서 바로 처리하면 다시 준비되어 준비 완료가 처리기 안에서 또 나간다.
+    int readyCount = 0;
+    int depth = 0;
+    int maxDepth = 0;
+    const Subscription readySubscription = world.Loader.SubscribeBecameReady(
+        [&]
+        {
+            ++readyCount;
+            ++depth;
+            maxDepth = std::max(maxDepth, depth);
+            if (readyCount == 1)
+            {
+                world.Tracker.Teleport(CenterOf({2, 5}));
+                world.Tracker.Teleport(CenterOf({0, 5}));
+            }
+            --depth;
+        });
+
+    world.Loader.ApplyPendingResults(AllResults);
+
+    REQUIRE(maxDepth == 1);
+    // 두 이동은 알림이 끝난 뒤 차례대로 처리되었다. 처리기가 준비된 상태를 본 뒤로
+    // 준비되지 않은 상태가 바깥에 드러난 적이 없으므로 다시 알리지 않는다.
+    REQUIRE(readyCount == 1);
+    REQUIRE(world.Loader.IsReady());
+    REQUIRE(world.Loader.Stats().Requested == 9 + 3);
+}
+
+TEST_CASE("준비 완료 처리기 안에서 부른 적용은 무시하고 경고를 알린다")
+{
+    // 미리 읽기 공급자는 요청하자마자 결과를 넣는다. 처리기 안에서 적용하면 바로 다시 준비되는 구성이다.
+    const FakeCellSource source;
+    PreloadedProvider provider(source, TestWorld::MakeLayout());
+    CellTracker tracker(TestWorld::MakeLayout(), TestWorld::MakeConfig());
+    CellLoader loader(tracker, provider);
+    std::vector<LoaderWarning> warnings;
+    const Subscription warningSubscription =
+        loader.SubscribeWarning([&](LoaderWarning warning) { warnings.push_back(warning); });
+    int readyCount = 0;
+    int nestedAppliedCount = -1;
+    const Subscription readySubscription = loader.SubscribeBecameReady(
+        [&]
+        {
+            ++readyCount;
+            if (readyCount == 1)
+            {
+                tracker.Teleport(CenterOf({15, 15}));
+                nestedAppliedCount = loader.ApplyPendingResults(AllResults);
+            }
+        });
+    tracker.Update(CenterOf({5, 5}), 0ms);
+
+    loader.ApplyPendingResults(AllResults);
+
+    REQUIRE(readyCount == 1);
+    REQUIRE(nestedAppliedCount == 0);
+    REQUIRE(warnings == std::vector<LoaderWarning>{LoaderWarning::ApplyInsideHandlerIgnored});
+    // 순간 이동은 알림이 끝난 뒤 처리되어 새 칸을 기다리는 중이다. 다음 호출에서 적용되고 준비 완료를 다시 알린다.
+    REQUIRE_FALSE(loader.IsReady());
+    REQUIRE(loader.ApplyPendingResults(AllResults) == 9);
+    REQUIRE(readyCount == 2);
 }
 
 TEST_CASE("적용 알림 처리기 안에서 순간 이동하면 그 칸의 해제는 적용 알림이 끝난 뒤에 알린다")

@@ -162,10 +162,20 @@ void CellLoader::ProcessCellSetDiff(const CellSetDiff& diff)
 
 void CellLoader::NotifyIfBecameReady(bool wasReady)
 {
-    if (!wasReady && IsReady())
+    assert(!_isBusy);
+    if (wasReady || !IsReady())
     {
-        _becameReady.Notify();
+        return;
     }
+
+    // 알리는 동안에도 바쁜 상태로 둔다. 처리기가 추적기를 움직이면 그 변경은 알림이 끝난 뒤 처리하고,
+    // 처리기 안에서 부른 적용은 무시한다. 바로 처리하면 처리기 안에서 다시 준비되어 같은 알림을 다시 보낼 수 있다.
+    _isBusy = true;
+    _becameReady.Notify();
+    // 처리기는 준비된 상태를 보았고, 그 뒤 준비되지 않은 상태가 바깥에 드러난 적이 없다.
+    // 그래서 아래 처리 뒤 다시 준비된 상태여도 또 알리지 않는다.
+    ProcessQueuedDiffs();
+    _isBusy = false;
 }
 
 } // namespace CellTracking
