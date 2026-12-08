@@ -41,6 +41,8 @@ public:
     [[nodiscard]] const std::optional<std::string>& CurrentRegion() const;
 
     // 다른 지역에 들어서면 처리기를 부른다. 인자는 새 지역 이름이다.
+    // 처리기 안에서 추적기를 움직여 지역이 또 바뀌면, 이번 알림이 모든 처리기에 끝난 뒤 마지막 지역으로 다시 알린다.
+    // 그 사이 CurrentRegion()은 이미 바뀐 지역을 돌려준다.
     [[nodiscard]] Subscription SubscribeRegionEntered(std::function<void(const std::string&)> handler);
 
 private:
@@ -59,6 +61,9 @@ private:
 
     // 데이터를 기다리는 중심 칸. 기다리는 칸은 늘 하나다.
     std::optional<CellCoord> _waitingCenter;
+
+    // 지역 진입을 알리는 중인가. 이때 바뀐 지역은 알림이 끝난 뒤 알린다.
+    bool _isNotifying = false;
 
     // this를 잡은 구독은 맨 뒤에 둔다. 멤버는 선언의 역순으로 없어지므로 구독이 먼저 풀리고 기록이 그 뒤에 없어진다.
     Subscription _centerSubscription;

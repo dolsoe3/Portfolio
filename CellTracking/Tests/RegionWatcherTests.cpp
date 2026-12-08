@@ -5,6 +5,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <string>
 #include <type_traits>
@@ -123,4 +124,62 @@ TEST_CASE("기다리던 칸보다 먼저 데이터가 있는 칸으로 옮기면
     REQUIRE(world.Loader.FindContent({10, 5}) != nullptr);
     REQUIRE(recorded.Entered == std::vector<std::string>{"지역 1-1"});
     REQUIRE(recorded.Watcher.CurrentRegion() == "지역 1-1");
+}
+
+TEST_CASE("지역 진입 처리기 안에서 지역이 또 바뀌면 그 진입은 이번 알림이 끝난 뒤에 알린다")
+{
+    StreamingWorld world;
+    RegionWatcher watcher(world.Tracker, world.Loader);
+    // 순간 이동한 지역에 들어서면 바로 옆 지역 칸으로 옮긴다. 포탈 같은 쓰임이다.
+    // (15, 5) 주변 칸은 아래 행부터 적용되므로, (15, 5)의 지역 진입을 알릴 때 (14, 4)는 이미 적용되어 있다.
+    // 그래서 처리기 안의 순간 이동은 데이터를 기다리지 않고 바로 판정된다.
+    std::vector<CellCoord> moves;
+    bool hasMoved = false;
+    int depth = 0;
+    int maxDepth = 0;
+    const Subscription moveSubscription = watcher.SubscribeRegionEntered(
+        [&](const std::string& name)
+        {
+            ++depth;
+            maxDepth = std::max(maxDepth, depth);
+            if (name == "지역 3-1" && !hasMoved)
+            {
+                hasMoved = true;
+                for (const CellCoord cell : moves)
+                {
+                    world.Tracker.Teleport(CenterOf(cell));
+                }
+            }
+            --depth;
+        });
+    // 뒤에 구독한 처리기가 받는 순서를 본다.
+    std::vector<std::string> entered;
+    const Subscription recordSubscription =
+        watcher.SubscribeRegionEntered([&](const std::string& name) { entered.push_back(name); });
+    world.Tracker.Update(CenterOf({4, 5}), 0ms);
+    world.FinishJobsAndApplyAll();
+
+    SECTION("다른 지역으로 옮기면 그 지역을 알린다")
+    {
+        moves = {{14, 4}};
+
+        world.Tracker.Teleport(CenterOf({15, 5}));
+        world.FinishJobsAndApplyAll();
+
+        REQUIRE(maxDepth == 1);
+        REQUIRE(entered == std::vector<std::string>{"지역 0-1", "지역 3-1", "지역 2-0"});
+        REQUIRE(watcher.CurrentRegion() == "지역 2-0");
+    }
+
+    SECTION("옮겼다가 알리던 지역으로 돌아오면 다시 알리지 않는다")
+    {
+        moves = {{14, 4}, {15, 5}};
+
+        world.Tracker.Teleport(CenterOf({15, 5}));
+        world.FinishJobsAndApplyAll();
+
+        REQUIRE(maxDepth == 1);
+        REQUIRE(entered == std::vector<std::string>{"지역 0-1", "지역 3-1"});
+        REQUIRE(watcher.CurrentRegion() == "지역 3-1");
+    }
 }

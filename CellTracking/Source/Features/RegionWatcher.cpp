@@ -55,7 +55,25 @@ void RegionWatcher::Judge(const std::string& regionName)
     }
 
     _currentRegion = regionName;
-    _regionEntered.Notify(regionName);
+
+    // 알리는 중이면 지역만 바꿔 둔다. 처리기가 추적기를 움직여 지역이 또 바뀐 경우다.
+    // 바로 알리면 같은 알림을 알림 안에서 다시 보내게 되어, 뒤에 구독한 처리기가 새 지역을 먼저 받는다.
+    if (_isNotifying)
+    {
+        return;
+    }
+
+    // 알리는 사이 지역이 또 바뀌었으면, 알림이 끝난 뒤 마지막 지역으로 한 번 더 알린다.
+    // 바뀌었다가 알리던 지역으로 돌아왔으면 다시 알리지 않는다.
+    _isNotifying = true;
+    std::string notifiedRegion;
+    do
+    {
+        // 처리기가 지역을 바꿀 수 있으므로 복사해서 넘긴다.
+        notifiedRegion = *_currentRegion;
+        _regionEntered.Notify(notifiedRegion);
+    } while (_currentRegion != notifiedRegion);
+    _isNotifying = false;
 }
 
 } // namespace CellTracking
