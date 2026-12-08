@@ -30,7 +30,7 @@
 2. [Source/Loading/CellLoader.h](Source/Loading/CellLoader.h) — 알림을 받아 요청·적용·해제하는 쪽
 3. [Tests/CellLoaderTests.cpp](Tests/CellLoaderTests.cpp) — 낡은 결과, 순간 이동, 공급자 교체 시나리오
 
-빈 줄·주석·중괄호만 있는 줄을 빼면 소스 약 700줄, 테스트 약 800줄이다.
+빈 줄·주석·중괄호만 있는 줄을 빼면 소스 약 850줄, 테스트 약 1,350줄이다.
 
 ---
 
