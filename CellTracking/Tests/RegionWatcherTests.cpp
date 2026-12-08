@@ -183,3 +183,37 @@ TEST_CASE("지역 진입 처리기 안에서 지역이 또 바뀌면 그 진입�
         REQUIRE(watcher.CurrentRegion() == "지역 3-1");
     }
 }
+
+TEST_CASE("데이터가 이미 있는 칸으로 들어선 지역 진입의 처리기 안에서는 추적기를 움직일 수 없다")
+{
+    StreamingWorld world;
+    RecordedWatcher recorded(world);
+    std::vector<TrackerWarning> warnings;
+    const Subscription warningSubscription =
+        world.Tracker.SubscribeWarning([&warnings](TrackerWarning warning) { warnings.push_back(warning); });
+    // 지역 1-1에 들어서면 지역 3-1로 순간 이동시킨다. 포탈 같은 쓰임이다.
+    const Subscription portalSubscription = recorded.Watcher.SubscribeRegionEntered(
+        [&world](const std::string& name)
+        {
+            if (name == "지역 1-1")
+            {
+                world.Tracker.Teleport(CenterOf({15, 5}));
+            }
+        });
+    world.Tracker.Update(CenterOf({4, 5}), 0ms);
+    world.FinishJobsAndApplyAll();
+
+    // (5, 5)는 이미 적용되어 있어 추적기의 중심 칸 알림 안에서 바로 진입을 알린다. 그 안의 순간 이동은 무시된다.
+    world.Tracker.Update(CenterOf({5, 5}), 100ms);
+
+    REQUIRE(warnings == std::vector<TrackerWarning>{TrackerWarning::CallInsideHandlerIgnored});
+    REQUIRE(world.Tracker.CenterCell() == CellCoord{5, 5});
+    REQUIRE(recorded.Watcher.CurrentRegion() == "지역 1-1");
+
+    // 다음 Update는 주기를 기다리지 않고 확인한다. 그때 목적지를 넘기면 옮겨진다.
+    world.Tracker.Update(CenterOf({15, 5}), 0ms);
+    world.FinishJobsAndApplyAll();
+
+    REQUIRE(world.Tracker.CenterCell() == CellCoord{15, 5});
+    REQUIRE(recorded.Entered == std::vector<std::string>{"지역 0-1", "지역 1-1", "지역 3-1"});
+}
