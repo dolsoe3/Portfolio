@@ -64,3 +64,5 @@ target_link_libraries(CellTrackingTests PRIVATE CellTracking CT_CompileOptions C
 # 테스트 실행 파일 하나를 CTest 테스트 하나로 등록한다.
 # catch_discover_tests는 Windows에서 한국어 테스트 이름이 든 목록을 시스템 코드 페이지로 읽다가 깨진다.
 add_test(NAME CellTrackingTests COMMAND CellTrackingTests --order lex)
+# 동시성 코드가 틀리면 실패 대신 멈출 수 있다. 전체가 1초 안에 끝나므로 넉넉히 잡아 멈춤을 실패로 바꾼다.
+set_tests_properties(CellTrackingTests PROPERTIES TIMEOUT 120)
