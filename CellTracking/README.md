@@ -290,6 +290,7 @@ ctest --test-dir Build -C Release --output-on-failure
 |---|---|---|
 | 추적기의 알림 처리기 안에서 `Update`·`Teleport`를 부르지 않는다 | 호출을 무시하고 경고를 알린다. 다음 `Update`가 바로 확인한다 | [`CellTracker::Update`](Source/Tracking/CellTracker.h) |
 | 로더의 적용·해제·준비 완료 알림 처리기 안에서 `ApplyPendingResults`를 부르지 않는다 | 호출을 무시하고 경고를 알린다. 남은 결과는 다음 호출에서 적용된다 | [`CellLoader::ApplyPendingResults`](Source/Loading/CellLoader.h) |
+| 로더는 추적기가 첫 위치를 받기 전에 만든다 | 이미 활성인 칸은 요청하지 않는다. 데이터가 없어도 `IsReady()`가 true다 | [`CellLoader`](Source/Loading/CellLoader.h) |
 | 경고 처리기 안에서 경고를 낸 객체를 다시 부르지 않는다 | `Event`의 assert | [`CellTracker::SubscribeWarning`](Source/Tracking/CellTracker.h), [`CellLoader::SubscribeWarning`](Source/Loading/CellLoader.h) |
 | 격자의 칸 수는 1 이상, 칸 크기는 0보다 크다 | 정의되지 않은 동작. Debug에서는 assert, 바로잡을 안전한 값이 없다 | [`GridLayout`](Source/Core/GridLayout.h) |
 | 작업 실행기를 없앨 때 남은 작업은 짧고, 멈추는 중에 새 작업을 넣지 않는다 | 종료가 늦어지거나, 작업이 계속 작업을 넣으면 끝나지 않는다 | [`ThreadJobRunner`](Source/Loading/ThreadJobRunner.h) |

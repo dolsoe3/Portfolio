@@ -52,6 +52,11 @@ class CellLoader
 {
 public:
     // 추적기의 알림을 구독한다. 공급자는 이 로더보다 오래 살아야 한다.
+    //
+    // 가정: 추적기가 첫 위치를 받기 전에 만든다.
+    // 어기면: 이미 활성인 칸은 요청하지 않는다. 그 칸들은 데이터 없이 남고, 기다리는 요청이 없으니 IsReady()는 true다.
+    //         다음 칸 집합 변경부터 새로 추가된 칸만 요청한다.
+    // 필요해지면: 만들 때 추적기의 ActiveCells()를 추가된 칸으로 보고 요청한다.
     CellLoader(CellTracker& tracker, ICellDataProvider& provider);
 
     // 구독 처리기가 this를 잡고 있고, 구독 핸들이 이 객체의 알림을 가리키므로 복사·이동하지 않는다.
