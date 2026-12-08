@@ -83,7 +83,12 @@ public:
     // 잘못된 호출을 무시하면 처리기를 부른다. 로그를 남길지 메시지를 띄울지는 받는 쪽이 정한다.
     //
     // 가정: 이 처리기 안에서는 추적기의 Update·Teleport를 부르지 않는다.
-    // 어기면: 그 호출도 무시되고, 경고 알림이 경고 알림 안에서 다시 나가 Event의 assert에 걸린다.
+    // 어기면: 받던 경고에 따라 다르다.
+    //         CallInsideHandlerIgnored를 받던 중이면 추적기가 아직 알리는 중이라 그 호출도 무시되고,
+    //         같은 경고가 경고 알림 안에서 다시 나간다.
+    //         다른 경고를 받던 중이면 그 호출은 그대로 처리된다.
+    //         그 호출이 또 경고를 낼 때만 경고 알림 안에서 다시 나간다.
+    //         경고 알림이 안에서 다시 나가면 Debug에서는 Event의 assert에 걸린다.
     // 필요해지면: 경고를 알리는 중에 생긴 경고는 다시 알리지 않고 건너뛴다.
     [[nodiscard]] Subscription SubscribeWarning(std::function<void(TrackerWarning)> handler);
 
