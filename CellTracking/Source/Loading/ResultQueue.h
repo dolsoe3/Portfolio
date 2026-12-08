@@ -22,7 +22,7 @@ struct LoadResult
     CellContent Content;
 };
 
-// 작업 스레드가 넣고 메인 스레드가 꺼내는 결과 대기열.
+// 작업 스레드가 넣고 적용 스레드(로더의 ApplyPendingResults를 부르는 스레드)가 꺼내는 결과 대기열.
 // 두 스레드가 같이 만지는 곳이라 넣기·꺼내기를 잠금으로 감싼다.
 class ResultQueue
 {

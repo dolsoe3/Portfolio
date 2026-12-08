@@ -139,7 +139,7 @@ TEST_CASE("소멸자는 남은 작업을 마친 뒤 합류한다")
     REQUIRE(doneCount == 100);
 }
 
-TEST_CASE("작업 스레드에서 읽은 결과가 메인 스레드 적용으로 도착한다")
+TEST_CASE("작업 스레드에서 읽은 결과가 적용 스레드에서 적용된다")
 {
     const auto source = std::make_shared<ThreadRecordingSource>();
     ThreadJobRunner jobRunner;
