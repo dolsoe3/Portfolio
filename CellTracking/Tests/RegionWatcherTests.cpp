@@ -24,11 +24,12 @@ namespace
 {
 
 // 지역 진입 알림을 받은 순서대로 모으는 감시자.
-struct RecordedWatcher
+class RecordedWatcher
 {
+public:
     explicit RecordedWatcher(StreamingWorld& world)
         : Watcher(world.Tracker, world.Loader)
-        , EnteredSubscription(
+        , _enteredSubscription(
               Watcher.SubscribeRegionEntered([this](const std::string& name) { Entered.push_back(name); }))
     {
     }
@@ -39,7 +40,9 @@ struct RecordedWatcher
 
     RegionWatcher Watcher;
     std::vector<std::string> Entered;
-    Subscription EnteredSubscription;
+
+private:
+    Subscription _enteredSubscription;
 };
 
 } // namespace
@@ -102,4 +105,22 @@ TEST_CASE("기다리는 사이 중심 칸이 바뀌면 이전 칸의 판정은 �
 
     REQUIRE(world.Loader.FindContent({15, 15}) != nullptr);
     REQUIRE(recorded.Entered == std::vector<std::string>{"지역 1-1", "지역 2-2"});
+}
+
+TEST_CASE("기다리던 칸보다 먼저 데이터가 있는 칸으로 옮기면 기다리던 칸은 판정하지 않는다")
+{
+    StreamingWorld world;
+    RecordedWatcher recorded(world);
+    world.Tracker.Update(CenterOf({8, 5}), 0ms);
+    world.FinishJobsAndApplyAll();
+
+    // (10, 5)는 아직 데이터가 없어 기다린다. (9, 5)는 (8, 5)의 불러오는 반경 안이라 데이터가 있다.
+    world.Tracker.Teleport(CenterOf({10, 5}));
+    world.Tracker.Teleport(CenterOf({9, 5}));
+    world.FinishJobsAndApplyAll();
+
+    // (10, 5)는 적용됐지만 이미 중심이 아니므로 그 지역("지역 2-1")은 알리지 않아야 한다.
+    REQUIRE(world.Loader.FindContent({10, 5}) != nullptr);
+    REQUIRE(recorded.Entered == std::vector<std::string>{"지역 1-1"});
+    REQUIRE(recorded.Watcher.CurrentRegion() == "지역 1-1");
 }

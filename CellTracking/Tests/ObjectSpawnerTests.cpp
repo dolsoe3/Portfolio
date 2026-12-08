@@ -70,3 +70,23 @@ TEST_CASE("적용 알림 처리기 안에서 순간 이동해도 떠난 칸의 �
     REQUIRE(spawner.CountIn({4, 4}) == 1);
     REQUIRE(spawner.LiveObjectCount() == 9);
 }
+
+TEST_CASE("늦게 만든 생성기는 이미 적용돼 있던 칸이 해제돼도 개수가 어긋나지 않는다")
+{
+    StreamingWorld world;
+    world.Tracker.Update(CenterOf({5, 5}), 0ms);
+    world.FinishJobsAndApplyAll();
+    // 생성자 주석의 가정을 어긴다. 처음 9칸은 이미 적용된 뒤라 이 생성기는 만들지 않는다.
+    const ObjectSpawner spawner(world.Loader);
+
+    world.Tracker.Update(CenterOf({6, 5}), 100ms);
+    world.FinishJobsAndApplyAll();
+    world.Tracker.Update(CenterOf({7, 5}), 100ms);
+    world.FinishJobsAndApplyAll();
+
+    // 새로 적용된 두 열만 만들었다. 해제된 4열은 만든 적이 없어 지울 것도 없다.
+    REQUIRE(spawner.LiveObjectCount() == 6);
+    REQUIRE(spawner.CountIn({5, 5}) == 0);
+    REQUIRE(spawner.CountIn({4, 5}) == 0);
+    REQUIRE(spawner.CountIn({8, 5}) == 1);
+}
