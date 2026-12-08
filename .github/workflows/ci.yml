@@ -28,8 +28,10 @@ jobs:
       - name: Configure
         run: cmake -S . -B Build -DCMAKE_BUILD_TYPE=Release ${{ matrix.cmake-args }}
 
+      # 숫자 없이 --parallel만 주면 Linux의 make는 동시 작업 수를 제한하지 않는다.
+      # 컴파일이 한꺼번에 돌아 러너 자원이 바닥나면 빌드가 중간에 끝나므로 4로 제한한다. 아래 작업들도 같다.
       - name: Build
-        run: cmake --build Build --config Release --parallel
+        run: cmake --build Build --config Release --parallel 4
 
       - name: Test
         run: ctest --test-dir Build -C Release --output-on-failure
@@ -48,7 +50,7 @@ jobs:
         run: cmake -S . -B Build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=clang++ -DCT_SANITIZER=thread
 
       - name: Build
-        run: cmake --build Build --parallel
+        run: cmake --build Build --parallel 4
 
       # 스레드 테스트는 돌 때마다 순서가 달라질 수 있어 여러 번 돌린다.
       - name: Test
@@ -70,7 +72,7 @@ jobs:
         run: cmake -S . -B Build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=clang++ -DCT_SANITIZER=address,undefined
 
       - name: Build
-        run: cmake --build Build --parallel
+        run: cmake --build Build --parallel 4
 
       - name: Test
         env:
