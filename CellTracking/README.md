@@ -293,6 +293,7 @@ ctest --test-dir Build -C Release --output-on-failure
 | 로더는 추적기가 첫 위치를 받기 전에 만든다 | 이미 활성인 칸은 요청하지 않는다. 데이터가 없어도 `IsReady()`가 true다 | [`CellLoader`](Source/Loading/CellLoader.h) |
 | 경고 처리기 안에서 경고를 낸 객체를 다시 부르지 않는다 | `Event`의 assert | [`CellTracker::SubscribeWarning`](Source/Tracking/CellTracker.h), [`CellLoader::SubscribeWarning`](Source/Loading/CellLoader.h) |
 | 격자의 칸 수는 1 이상, 칸 크기는 0보다 크다 | 정의되지 않은 동작. Debug에서는 assert, 바로잡을 안전한 값이 없다 | [`GridLayout`](Source/Core/GridLayout.h) |
+| 격자에서 칸을 찾는 위치에 NaN이 없다 | 정의되지 않은 동작. Debug에서는 assert. 추적기는 미리 걸러 경고로 알린다 | [`GridLayout::ToCell`](Source/Core/GridLayout.h) |
 | 작업 실행기를 없앨 때 남은 작업은 짧고, 멈추는 중에 새 작업을 넣지 않는다 | 종료가 늦어지거나, 작업이 계속 작업을 넣으면 끝나지 않는다 | [`ThreadJobRunner`](Source/Loading/ThreadJobRunner.h) |
 | 칸 데이터 읽기는 늘 성공한다 | 빈 데이터를 그대로 적용한다 | [`ICellSource::Read`](Source/Loading/ICellSource.h) |
 | 오브젝트 생성기는 로더가 칸을 적용하기 전에 만든다 | 이미 적용된 칸의 오브젝트는 만들지 않는다 | [`ObjectSpawner`](Source/Features/ObjectSpawner.h) |
