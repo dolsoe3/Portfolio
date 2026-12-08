@@ -2,6 +2,7 @@
 
 #include "Core/CellCoord.h"
 #include "Core/GridLayout.h"
+#include "TestPrinters.h"
 #include "Tracking/TrackerConfig.h"
 
 #include <chrono>

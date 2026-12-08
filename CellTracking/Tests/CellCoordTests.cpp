@@ -1,5 +1,7 @@
 #include "Core/CellCoord.h"
 
+#include "TestPrinters.h"
+
 #include <catch2/catch_test_macros.hpp>
 
 using namespace CellTracking;
