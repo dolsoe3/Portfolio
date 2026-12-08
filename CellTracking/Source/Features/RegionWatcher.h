@@ -22,6 +22,15 @@ namespace CellTracking
 class RegionWatcher
 {
 public:
+    // 가정: 로더는 이 감시자보다 오래 산다.
+    // 어기면: 중심 칸이 바뀔 때 해제된 로더를 읽는다.
+    //         적용 알림 구독은 풀려도 안전하지만, 로더 참조는 추적기 알림 안에서 쓴다.
+    // 필요해지면: 로더를 shared_ptr로 관리하고 여기서는 weak_ptr로 들고 있는다.
+    //
+    // 가정: 추적기가 첫 위치를 받기 전에 만든다.
+    // 어기면: 다음 중심 칸 변경 전까지 지역이 비어 있다. 데이터가 이미 적용되어 있어도 판정하지 않는다.
+    // 필요해지면: 만들 때 추적기에 중심 칸이 있으면 OnCenterCellChanged를 한 번 부른다.
+    //             아직 구독한 쪽이 없으니 알림은 받는 쪽 없이 지나가고 지역만 채워진다.
     RegionWatcher(CellTracker& tracker, CellLoader& loader);
 
     // 구독 처리기가 this를 잡고 있고, 구독 핸들이 이 객체의 알림을 가리키므로 복사·이동하지 않는다.
@@ -37,6 +46,10 @@ public:
 private:
     void OnCenterCellChanged(CellCoord center);
     void OnCellApplied(CellCoord cell, const CellContent& content);
+
+    // 가정: 모든 칸에 지역 이름이 있다.
+    // 어기면: 빈 이름을 지역 하나로 보고 진입을 알린다. 읽기에 실패해 빈 데이터가 적용된 칸이 그렇다.
+    // 필요해지면: 빈 이름은 판정하지 않고 지금 지역을 그대로 둔다.
     void Judge(const std::string& regionName);
 
     Event<const std::string&> _regionEntered;
@@ -47,6 +60,7 @@ private:
     // 데이터를 기다리는 중심 칸. 기다리는 칸은 늘 하나다.
     std::optional<CellCoord> _waitingCenter;
 
+    // this를 잡은 구독은 맨 뒤에 둔다. 멤버는 선언의 역순으로 없어지므로 구독이 먼저 풀리고 기록이 그 뒤에 없어진다.
     Subscription _centerSubscription;
     Subscription _appliedSubscription;
 };
