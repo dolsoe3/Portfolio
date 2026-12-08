@@ -29,6 +29,7 @@ enum class TrackerConfigError
     NegativeLoadRadius,
 
     // 유지 반경이 불러오는 반경보다 작다. 불러온 칸을 그 자리에서 해제해 활성 칸 집합에 구멍이 생긴다.
+    // 불러오는 반경이 음수면 0으로 보고 비교한다. CorrectedConfig()가 0으로 올리기 때문이다.
     RetainSmallerThanLoad,
 
     // 확인 주기가 0 이하다. 대개 정하는 것을 잊은 값이다.

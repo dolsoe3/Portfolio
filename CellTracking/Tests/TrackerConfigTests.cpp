@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <string>
 #include <vector>
 
 using namespace CellTracking;
@@ -69,4 +70,37 @@ TEST_CASE("잘못된 설정은 상태가 깨지지 않는 값으로 바로잡는
     REQUIRE(allWrong.LoadRadius == 0);
     REQUIRE(allWrong.RetainRadius == 0);
     REQUIRE(allWrong.CheckInterval == 0ms);
+}
+
+// 작은 범위를 빠짐없이 돌며, 바로잡기가 바꾼 값마다 그에 맞는 오류가 있는지 본다.
+// 반대 방향은 성립하지 않는다. 확인 주기 0은 오류지만 바로잡아도 0이다.
+TEST_CASE("바로잡기가 바꾸는 값은 모두 검사가 오류로 알린다")
+{
+    std::vector<std::string> missedConfigs;
+    for (int loadRadius = -3; loadRadius <= 3; ++loadRadius)
+    {
+        for (int retainRadius = -3; retainRadius <= 3; ++retainRadius)
+        {
+            for (int intervalMs = -2; intervalMs <= 2; ++intervalMs)
+            {
+                const TrackerConfig config{loadRadius, retainRadius, std::chrono::milliseconds{intervalMs}};
+                const std::vector<TrackerConfigError> errors = Validate(config);
+                const TrackerConfig corrected = CorrectedConfig(config);
+
+                const bool isLoadMissed = corrected.LoadRadius != config.LoadRadius &&
+                                          !HasError(errors, TrackerConfigError::NegativeLoadRadius);
+                const bool isRetainMissed = corrected.RetainRadius != config.RetainRadius &&
+                                            !HasError(errors, TrackerConfigError::RetainSmallerThanLoad);
+                const bool isIntervalMissed = corrected.CheckInterval != config.CheckInterval &&
+                                              !HasError(errors, TrackerConfigError::NonPositiveCheckInterval);
+                if (isLoadMissed || isRetainMissed || isIntervalMissed)
+                {
+                    missedConfigs.push_back("{" + std::to_string(loadRadius) + ", " + std::to_string(retainRadius) +
+                                            ", " + std::to_string(intervalMs) + "ms}");
+                }
+            }
+        }
+    }
+
+    REQUIRE(missedConfigs == std::vector<std::string>{});
 }

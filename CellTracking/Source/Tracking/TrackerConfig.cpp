@@ -13,7 +13,8 @@ std::vector<TrackerConfigError> Validate(const TrackerConfig& config)
     {
         errors.push_back(TrackerConfigError::NegativeLoadRadius);
     }
-    if (config.RetainRadius < config.LoadRadius)
+    // 음수인 불러오는 반경은 0으로 바로잡히므로 그 값과 비교한다. 바로잡기가 바꾸는 값은 모두 여기서 알린다.
+    if (config.RetainRadius < std::max(config.LoadRadius, 0))
     {
         errors.push_back(TrackerConfigError::RetainSmallerThanLoad);
     }
