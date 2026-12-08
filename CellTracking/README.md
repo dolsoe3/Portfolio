@@ -300,6 +300,7 @@ ctest --test-dir Build -C Release --output-on-failure
 | 오브젝트 생성기는 로더가 칸을 적용하기 전에 만든다 | 이미 적용된 칸의 오브젝트는 만들지 않는다 | [`ObjectSpawner`](Source/Features/ObjectSpawner.h) |
 | 지역 감시자는 로더보다 먼저 사라지고, 추적기가 첫 위치를 받기 전에 만든다 | 해제된 로더를 읽는다 / 다음 중심 칸 변경 전까지 지역이 비어 있다 | [`RegionWatcher`](Source/Features/RegionWatcher.h) |
 | 모든 칸에 지역 이름이 있다 | 빈 이름을 지역 하나로 보고 진입을 알린다 | [`RegionWatcher::Judge`](Source/Features/RegionWatcher.h) |
+| 지역 진입 처리기들이 지역을 서로 번갈아 바꾸지 않는다 | 두 지역의 데이터가 이미 적용되어 있으면 알림이 끝나지 않는다 | [`RegionWatcher::SubscribeRegionEntered`](Source/Features/RegionWatcher.h) |
 | 발견 기록은 추적기가 첫 위치를 받기 전에 만든다 | 지금 중심 칸은 다시 들어올 때까지 기록하지 않는다 | [`DiscoveryLog`](Source/Features/DiscoveryLog.h) |
 | 확인 주기 동안 한 칸 넘게 움직이지 않는다 | 건너뛴 칸은 발견으로 기록하지 않는다 | [`DiscoveryLog`](Source/Features/DiscoveryLog.h) |
 | 미리 읽기 공급자는 추적기와 같은 격자를 받는다 | 격자 밖 칸은 빈 데이터를 적용한다. Debug에서는 assert | [`PreloadedProvider`](Source/Loading/PreloadedProvider.h) |
